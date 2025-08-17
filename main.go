@@ -16,12 +16,17 @@ import (
 )
 
 type SystemMonitor struct {
-	refreshMenuItem *systray.MenuItem
-	quitMenuItem    *systray.MenuItem
+	refreshMenuItem   *systray.MenuItem
+	quitMenuItem      *systray.MenuItem
+	intervalMenuItems []*systray.MenuItem
+	refreshInterval   time.Duration
+	ticker            *time.Ticker
 }
 
 func NewSystemMonitor() *SystemMonitor {
-	return &SystemMonitor{}
+	return &SystemMonitor{
+		refreshInterval: 3 * time.Second, // Default 3 seconds
+	}
 }
 
 func (sm *SystemMonitor) getCPUUsage() (float64, error) {
@@ -100,6 +105,19 @@ func (sm *SystemMonitor) onReady() {
 
 	// Add menu items
 	sm.refreshMenuItem = systray.AddMenuItem("Refresh Now", "Refresh system stats")
+
+	// Add refresh interval submenu
+	systray.AddSeparator()
+	intervalMenu := systray.AddMenuItem("Refresh Interval", "Set refresh interval")
+	sm.intervalMenuItems = make([]*systray.MenuItem, 4)
+	sm.intervalMenuItems[0] = intervalMenu.AddSubMenuItem("1 second", "Update every 1 second")
+	sm.intervalMenuItems[1] = intervalMenu.AddSubMenuItem("3 seconds", "Update every 3 seconds")
+	sm.intervalMenuItems[2] = intervalMenu.AddSubMenuItem("5 seconds", "Update every 5 seconds")
+	sm.intervalMenuItems[3] = intervalMenu.AddSubMenuItem("10 seconds", "Update every 10 seconds")
+
+	// Check the default (3 seconds)
+	sm.intervalMenuItems[1].Check()
+
 	systray.AddSeparator()
 	sm.quitMenuItem = systray.AddMenuItem("Quit", "Quit System Monitor")
 
@@ -108,32 +126,73 @@ func (sm *SystemMonitor) onReady() {
 
 	// Handle menu clicks
 	go func() {
+		intervals := []time.Duration{
+			1 * time.Second,
+			3 * time.Second,
+			5 * time.Second,
+			10 * time.Second,
+		}
+
 		for {
 			select {
 			case <-sm.refreshMenuItem.ClickedCh:
 				sm.updateSystemTray()
+			case <-sm.intervalMenuItems[0].ClickedCh:
+				sm.setRefreshInterval(intervals[0], 0)
+			case <-sm.intervalMenuItems[1].ClickedCh:
+				sm.setRefreshInterval(intervals[1], 1)
+			case <-sm.intervalMenuItems[2].ClickedCh:
+				sm.setRefreshInterval(intervals[2], 2)
+			case <-sm.intervalMenuItems[3].ClickedCh:
+				sm.setRefreshInterval(intervals[3], 3)
 			case <-sm.quitMenuItem.ClickedCh:
+				if sm.ticker != nil {
+					sm.ticker.Stop()
+				}
 				systray.Quit()
 				return
 			}
 		}
 	}()
 
-	// Set up periodic updates every 3 seconds
-	go func() {
-		ticker := time.NewTicker(3 * time.Second)
-		defer ticker.Stop()
+	// Set up periodic updates with configurable interval
+	sm.startTicker()
+}
 
-		for {
-			select {
-			case <-ticker.C:
-				sm.updateSystemTray()
-			}
+func (sm *SystemMonitor) setRefreshInterval(interval time.Duration, selectedIndex int) {
+	sm.refreshInterval = interval
+
+	// Update menu checkmarks
+	for i, item := range sm.intervalMenuItems {
+		if i == selectedIndex {
+			item.Check()
+		} else {
+			item.Uncheck()
+		}
+	}
+
+	// Restart ticker with new interval
+	if sm.ticker != nil {
+		sm.ticker.Stop()
+	}
+	sm.startTicker()
+
+	log.Printf("Refresh interval changed to %v", interval)
+}
+
+func (sm *SystemMonitor) startTicker() {
+	sm.ticker = time.NewTicker(sm.refreshInterval)
+	go func() {
+		for range sm.ticker.C {
+			sm.updateSystemTray()
 		}
 	}()
 }
 
 func (sm *SystemMonitor) onExit() {
+	if sm.ticker != nil {
+		sm.ticker.Stop()
+	}
 	log.Println("System Monitor exiting...")
 }
 
