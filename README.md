@@ -56,8 +56,8 @@ chmod +x build.sh
 - After building, enable and start the service:
 
 ```sh
-systemctl --user enable system-monitor.service
-systemctl --user start system-monitor.service
+systemctl --user enable system-monitor-toolbar.service
+systemctl --user start system-monitor-toolbar.service
 ```
 
 ---
@@ -66,7 +66,6 @@ systemctl --user start system-monitor.service
 
 - Measures power consumption and CPU usage of the running system monitor service.
 - Uses `powerstat` (and optionally `powerjoular`) to log power draw.
-- Optionally collects a Go `pprof` CPU profile if available.
 - Aggregates results into `power_runs/summary.csv`.
 
 #### Usage

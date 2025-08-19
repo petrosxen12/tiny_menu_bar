@@ -45,7 +45,7 @@ echo "Creating systemd user service for auto-start..."
 SERVICE_DIR="$HOME/.config/systemd/user"
 mkdir -p "$SERVICE_DIR"
 
-cat > "$SERVICE_DIR/system-monitor.service" << EOF
+cat > "$SERVICE_DIR/system-monitor-toolbar.service" << EOF
 [Unit]
 Description=Ultra-Light System Monitor
 After=graphical-session.target
@@ -62,8 +62,8 @@ WantedBy=default.target
 EOF
 
 echo "Systemd service created. To enable auto-start:"
-echo "systemctl --user enable system-monitor.service"
-echo "systemctl --user start system-monitor.service"
+echo "systemctl --user enable system-monitor-toolbar.service"
+echo "systemctl --user start system-monitor-toolbar.service"
 
 echo ""
 echo "Build and setup complete!"
