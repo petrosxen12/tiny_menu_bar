@@ -100,9 +100,6 @@ func (sm *SystemMonitor) onReady() {
 	systray.SetTitle("Starting...")
 	systray.SetTooltip("System Monitor - Starting up...")
 
-	// You can embed an icon here if you want
-	// systray.SetIcon(icon.Data)
-
 	// Add menu items
 	sm.refreshMenuItem = systray.AddMenuItem("Refresh Now", "Refresh system stats")
 
