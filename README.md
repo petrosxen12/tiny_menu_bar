@@ -1,4 +1,3 @@
-gnome_cpu_mem_bar/README.md
 # GNOME CPU & Memory Bar
 
 A minimal, ultra-lightweight system monitor for Linux desktops, designed for maximum battery efficiency. This project provides a GNOME-compatible system tray indicator that displays real-time CPU and memory usage, along with scripts for optimized building and power consumption benchmarking.
