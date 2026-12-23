@@ -48,12 +48,12 @@ func (v *trayView) SelectInterval(index int) {
 func onReady(stop <-chan struct{}) {
 	systray.SetTitle("Starting...")
 
+	// Not disabled, though clicking them does nothing: GNOME's keyboard navigation
+	// gets stuck on a menu that starts with disabled entries.
 	v := &trayView{
 		cpu:    systray.AddMenuItem("CPU: --", ""),
 		memory: systray.AddMenuItem("Memory: --", ""),
 	}
-	v.cpu.Disable()
-	v.memory.Disable()
 
 	systray.AddSeparator()
 	refresh := systray.AddMenuItem("Refresh Now", "")
