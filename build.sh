@@ -1,70 +1,52 @@
 #!/bin/bash
 
-# Ultra-optimized build script for maximum battery efficiency
+# Build a small system monitor binary and install its systemd user service.
 
-echo "Building ultra-optimized system monitor..."
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")"
 
-# Set maximum optimization flags
-export CGO_ENABLED=0
-export GOOS=linux
-export GOARCH=amd64
+BINARY=system-monitor-optimized
+SERVICE=system-monitor-toolbar.service
 
-# Build with ULTRA maximum optimizations
-go build \
-    -ldflags="-s -w -X main.version=$(date +%Y%m%d) -extldflags '-static'" \
-    -trimpath \
-    -buildmode=exe \
-    -a \
-    -installsuffix cgo \
-    -tags 'netgo osusergo static_build' \
-    -gcflags="-l=4 -B -C" \
-    -asmflags="-trimpath" \
-    -buildvcs=false \
-    -o system-monitor-ultra \
-    .
-
-# Strip the binary further (if strip is available)
-if command -v strip &> /dev/null; then
-    echo "Stripping binary for smaller size..."
-    strip -s system-monitor-optimized
+# systray is a cgo wrapper around GTK, so a C compiler and headers are required.
+if ! pkg-config --exists gtk+-3.0 ayatana-appindicator3-0.1; then
+    echo "Missing build dependencies. On Debian/Ubuntu run:" >&2
+    echo "  sudo apt install gcc pkg-config libgtk-3-dev libayatana-appindicator3-dev" >&2
+    exit 1
 fi
+
+echo "Building $BINARY..."
+CGO_ENABLED=1 go build -trimpath -ldflags="-s -w" -o "$BINARY" .
 
 # Compress binary (optional, for even smaller size)
 if command -v upx &> /dev/null; then
     echo "Compressing binary with UPX..."
-    upx --best --lzma system-monitor-optimized
+    upx --best --lzma "$BINARY"
 fi
 
-echo "Build complete!"
-echo "Binary size: $(du -h system-monitor-optimized | cut -f1)"
-
-# Set up systemd service for auto-start
-echo ""
-echo "Creating systemd user service for auto-start..."
+echo "Build complete! Binary size: $(du -h "$BINARY" | cut -f1)"
 
 SERVICE_DIR="$HOME/.config/systemd/user"
 mkdir -p "$SERVICE_DIR"
 
-cat > "$SERVICE_DIR/system-monitor-toolbar.service" << EOF
+# Restart=on-failure, not always: otherwise "Quit" in the menu is undone by systemd.
+cat > "$SERVICE_DIR/$SERVICE" << UNIT
 [Unit]
 Description=Ultra-Light System Monitor
 After=graphical-session.target
 
 [Service]
 Type=simple
-ExecStart=$(pwd)/system-monitor-optimized
-Restart=always
+ExecStart="$PWD/$BINARY"
+Restart=on-failure
 RestartSec=5
 Environment=DISPLAY=:0
 
 [Install]
 WantedBy=default.target
-EOF
+UNIT
 
+echo
 echo "Systemd service created. To enable auto-start:"
-echo "systemctl --user enable system-monitor-toolbar.service"
-echo "systemctl --user start system-monitor-toolbar.service"
-
-echo ""
-echo "Build and setup complete!"
-echo "The monitor will use minimal CPU and update every 5 seconds for maximum battery efficiency."
+echo "  systemctl --user daemon-reload"
+echo "  systemctl --user enable --now $SERVICE"

@@ -1,6 +1,7 @@
 #!/bin/bash
 
-SERVICE_NAME=system-monitor.service
+# usage: ./power_compare.sh [service-name]
+SERVICE_NAME=${1:-system-monitor-toolbar.service}
 
 # directory to store results
 RESULTS_DIR=./power_runs
@@ -8,12 +9,19 @@ mkdir -p $RESULTS_DIR
 
 # find PID of the service
 PID=$(systemctl --user show -p MainPID --value $SERVICE_NAME)
-if [[ -z $PID ]]; then
+if [[ -z $PID || $PID == 0 ]]; then # systemd reports 0 when not running
   echo "Service $SERVICE_NAME is not running or no PID found."
   exit 1
 fi
 
 echo "Monitoring PID=$PID of service $SERVICE_NAME"
+
+# CPU time used so far by the service, in clock ticks (utime + stime)
+cpu_ticks() {
+  sed 's/^.*) //' "/proc/$PID/stat" | awk '{print $12 + $13}'
+}
+START_TICKS=$(cpu_ticks)
+START_TIME=$(date +%s.%N)
 
 # run powerstat and save output
 RUN_TIMESTAMP=$(date +"%Y%m%d_%H%M%S")
@@ -37,6 +45,11 @@ fi
 # wait until powerstat completes
 wait $POWERSTAT_PID
 
+# average CPU usage over the whole run, as a percentage of one core
+CPU_USAGE=$(awk -v ticks=$(( $(cpu_ticks) - START_TICKS )) -v hz="$(getconf CLK_TCK)" \
+  -v start="$START_TIME" -v end="$(date +%s.%N)" \
+  'BEGIN {printf "%.3f", 100 * ticks / hz / (end - start)}')
+
 # kill powerjoular if running
 if [[ ! -z $POWERJOULAR_PID ]]; then
   kill $POWERJOULAR_PID
@@ -51,12 +64,9 @@ else
   echo "pprof endpoint not available, skipping CPU profile"
 fi
 
-# summarize results
-CPU_USAGE=$(top -b -n 1 -p $PID | tail -n +8 | awk '{print $9}' | head -n 1)
-
-# Example: extract powerstat mean watts from output (assumes format includes lines with 'Mean')
-MEAN_POWER=$(grep -A 5 'Mean' $OUTPUT_FILE | grep Watts | awk '{print $2}' | head -n 1)
-
+# powerstat reports e.g. "System:   7.12 Watts on average with standard deviation 0.50"
+# ("CPU:" instead of "System:" when it reads RAPL)
+MEAN_POWER=$(awk '/Watts on average/ {print $2; exit}' "$OUTPUT_FILE")
 
 # write summary
 SUMMARY_FILE="$RESULTS_DIR/summary.csv"
