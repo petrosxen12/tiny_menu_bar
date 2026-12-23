@@ -19,11 +19,12 @@ A minimal, ultra-lightweight system monitor for Linux desktops, designed for max
 
 ## Components
 
-### 1. `main.go` — System Tray Monitor
+### 1. `main.go`, `monitor.go` — System Tray Monitor
 
 - Written in Go, using [`systray`](https://github.com/getlantern/systray) and [`gopsutil`](https://github.com/shirou/gopsutil).
 - Shows CPU and memory usage as tray icon text (e.g., `⚡23% 💾45%`).
-- Tooltip provides detailed stats: CPU %, memory used/total, and core count.
+- The menu shows detailed stats: CPU %, core count, and memory used/total.
+- CPU usage is averaged over the time since the previous update.
 - Menu options:
   - **Refresh Now:** Manually update stats.
   - **Refresh Interval:** Choose update frequency.
@@ -33,15 +34,15 @@ A minimal, ultra-lightweight system monitor for Linux desktops, designed for max
 #### Run Locally
 
 ```sh
-go run main.go
+go run .
 ```
 
 ---
 
 ### 2. `build.sh` — Ultra-Optimized Build & Install
 
-- Compiles `main.go` with aggressive optimizations for size and efficiency.
-- Strips and optionally compresses the binary with `upx` (if available).
+- Compiles a stripped binary (requires cgo, see [Requirements](#requirements)).
+- Optionally compresses it with `upx` (if available).
 - Outputs: `system-monitor-optimized`
 - Sets up a user-level systemd service for auto-start on login.
 
@@ -55,8 +56,8 @@ chmod +x build.sh
 - After building, enable and start the service:
 
 ```sh
-systemctl --user enable system-monitor-toolbar.service
-systemctl --user start system-monitor-toolbar.service
+systemctl --user daemon-reload
+systemctl --user enable --now system-monitor-toolbar.service
 ```
 
 ---
@@ -71,7 +72,7 @@ systemctl --user start system-monitor-toolbar.service
 
 ```sh
 chmod +x power_compare.sh
-./power_compare.sh
+./power_compare.sh                  # or: ./power_compare.sh my-unit.service
 ```
 
 - Results are saved in the `power_runs/` directory.
@@ -80,7 +81,8 @@ chmod +x power_compare.sh
 
 ## Requirements
 
-- Go 1.18+ (for building)
+- Go 1.21+, a C compiler, and GTK/AppIndicator headers (for building):
+  `sudo apt install gcc pkg-config libgtk-3-dev libayatana-appindicator3-dev`
 - Linux with systemd and GNOME (for tray integration)
 - `powerstat`, `powerjoular` (optional, for benchmarking)
 - `upx` (optional, for binary compression)
