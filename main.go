@@ -31,7 +31,7 @@ type trayView struct {
 	intervals   []*systray.MenuItem
 }
 
-func (v *trayView) SetTitle(s string)  { systray.SetTitle(s) }
+func (v *trayView) SetTitle(s string)  { setTitle(s) }
 func (v *trayView) SetCPU(s string)    { v.cpu.SetTitle(s) }
 func (v *trayView) SetMemory(s string) { v.memory.SetTitle(s) }
 
@@ -46,7 +46,7 @@ func (v *trayView) SelectInterval(index int) {
 }
 
 func onReady(stop <-chan struct{}) {
-	systray.SetTitle("Starting...")
+	setTitle("Starting...")
 
 	// Not disabled, though clicking them does nothing: GNOME's keyboard navigation
 	// gets stuck on a menu that starts with disabled entries.
