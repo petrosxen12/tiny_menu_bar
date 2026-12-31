@@ -1,0 +1,13 @@
+[Unit]
+Description=Tiny Menu Bar system monitor
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/tiny-menu-bar
+# Not always: otherwise "Quit" in the menu would be undone.
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

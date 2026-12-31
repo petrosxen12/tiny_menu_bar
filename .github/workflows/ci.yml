@@ -18,7 +18,7 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Build
-        run: CGO_ENABLED=0 go build -o /dev/null .
+        run: packaging/build-deb.sh 0.0.0
       - name: Vet
         run: go vet ./...
       - name: Test

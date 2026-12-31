@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# Build a small binary and install its systemd user service.
+# Build the binary and install a systemd user service that runs it from here.
 
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
@@ -21,25 +21,10 @@ echo "Build complete! Binary size: $(du -h "$BINARY" | cut -f1)"
 
 SERVICE_DIR="$HOME/.config/systemd/user"
 mkdir -p "$SERVICE_DIR"
-
-# Restart=on-failure, not always: otherwise "Quit" in the menu is undone by systemd.
-cat > "$SERVICE_DIR/$SERVICE" << UNIT
-[Unit]
-Description=Tiny Menu Bar system monitor
-After=graphical-session.target
-
-[Service]
-Type=simple
-ExecStart="$PWD/$BINARY"
-Restart=on-failure
-RestartSec=5
-Environment=DISPLAY=:0
-
-[Install]
-WantedBy=default.target
-UNIT
+sed "s|^ExecStart=.*|ExecStart=\"$PWD/$BINARY\"|" "packaging/$SERVICE" > "$SERVICE_DIR/$SERVICE"
 
 echo
-echo "Systemd service created. To enable auto-start:"
+echo "Service installed. To start it now and at every login:"
 echo "  systemctl --user daemon-reload"
-echo "  systemctl --user enable --now $SERVICE"
+echo "  systemctl --user reenable $SERVICE"
+echo "  systemctl --user restart $SERVICE"
