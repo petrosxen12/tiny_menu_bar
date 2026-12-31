@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"system-monitor-tray/internal/metrics"
 )
 
 func TestSetTopBar(t *testing.T) {
@@ -13,10 +15,10 @@ func TestSetTopBar(t *testing.T) {
 		id       string
 		want     [3]string
 	}{
-		"replace":                        {1, fanID, [3]string{cpuID, fanID, cpuTemperatureID}},
-		"swap with another position":     {0, cpuTemperatureID, [3]string{cpuTemperatureID, memoryID, cpuID}},
-		"same choice changes nothing":    {0, cpuID, [3]string{cpuID, memoryID, cpuTemperatureID}},
-		"none leaves the position empty": {2, "", [3]string{cpuID, memoryID, ""}},
+		"replace":                        {1, metrics.Fan, [3]string{metrics.CPU, metrics.Fan, metrics.CPUTemperature}},
+		"swap with another position":     {0, metrics.CPUTemperature, [3]string{metrics.CPUTemperature, metrics.Memory, metrics.CPU}},
+		"same choice changes nothing":    {0, metrics.CPU, [3]string{metrics.CPU, metrics.Memory, metrics.CPUTemperature}},
+		"none leaves the position empty": {2, "", [3]string{metrics.CPU, metrics.Memory, ""}},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -32,9 +34,9 @@ func TestSetTopBar(t *testing.T) {
 func TestToggleMenuLeavesCopiesAlone(t *testing.T) {
 	c := defaultConfig()
 	before := c
-	c.toggleMenu(cpuID)
-	c.toggleMenu(fanID)
-	if want := (config{c.interval, c.topBar, []string{memoryID, cpuTemperatureID, fanID}}); !c.equal(want) {
+	c.toggleMenu(metrics.CPU)
+	c.toggleMenu(metrics.Fan)
+	if want := (config{c.interval, c.topBar, []string{metrics.Memory, metrics.CPUTemperature, metrics.Fan}}); !c.equal(want) {
 		t.Errorf("menu = %q, want %q", c.menu, want.menu)
 	}
 	if !before.equal(defaultConfig()) {
@@ -45,7 +47,7 @@ func TestToggleMenuLeavesCopiesAlone(t *testing.T) {
 func TestConfigSurvivesARestart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "new", "config.json")
 	for _, want := range []config{
-		{10 * time.Second, [3]string{fanID, "", networkID}, []string{loadID, diskID}},
+		{10 * time.Second, [3]string{metrics.Fan, "", metrics.Network}, []string{metrics.Load, metrics.Disk}},
 		{time.Second, [3]string{}, nil}, // everything deselected is not the default
 	} {
 		if err := saveConfig(path, want); err != nil {
@@ -71,9 +73,9 @@ func TestLoadConfigFallsBackToDefaults(t *testing.T) {
 		"empty object": {"{}", defaultConfig(), false},
 		"broken file":  {`{"menu": [`, defaultConfig(), true},
 		"unsupported interval": {`{"refresh_seconds": 0, "menu": ["fan"]}`,
-			with(func(c *config) { c.menu = []string{fanID} }), false},
+			with(func(c *config) { c.menu = []string{metrics.Fan} }), false},
 		"unknown metrics": {`{"top_bar": ["cpu", "nope", ""], "menu": ["nope", "disk"]}`,
-			with(func(c *config) { c.menu = []string{diskID} }), false},
+			with(func(c *config) { c.menu = []string{metrics.Disk} }), false},
 		"duplicate in the top bar": {`{"refresh_seconds": 5, "top_bar": ["cpu", "cpu", ""]}`,
 			with(func(c *config) { c.interval = 5 * time.Second }), false},
 		"wrong number of positions": {`{"top_bar": ["fan"]}`, defaultConfig(), false},

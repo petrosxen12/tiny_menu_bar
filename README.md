@@ -23,7 +23,7 @@ A minimal, ultra-lightweight system monitor for Linux desktops, designed for max
 
 ## Components
 
-### 1. `main.go`, `monitor.go`, `metrics.go`, `additional_metrics.go`, `config.go` — System Tray Monitor
+### 1. `*.go`, `internal/metrics` — System Tray Monitor
 
 - Written in Go, using [`systray`](https://github.com/getlantern/systray) and [`gopsutil`](https://github.com/shirou/gopsutil).
 - By default, shows CPU usage, memory usage and CPU temperature as tray icon text (e.g., `⚡23% 💾45% 🌡️45°C`).
