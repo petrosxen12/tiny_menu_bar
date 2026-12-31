@@ -13,7 +13,17 @@ A tiny system monitor for the GNOME top bar, in pure Go: one small static binary
 
 ## Install
 
-You need Linux with GNOME and systemd, support for tray icons (Ubuntu has it built in; elsewhere, install the [AppIndicator extension](https://extensions.gnome.org/extension/615/appindicator-support/)), and Go 1.23 or later.
+You need Linux with GNOME, systemd and support for tray icons. Ubuntu has it built in; elsewhere, install the [AppIndicator extension](https://extensions.gnome.org/extension/615/appindicator-support/).
+
+On Ubuntu or Debian, download the `.deb` from the [latest release](https://github.com/petrosxen12/tiny_menu_bar/releases/latest) and install it:
+
+```sh
+sudo apt install ./tiny-menu-bar_*_amd64.deb
+systemctl --user daemon-reload
+systemctl --user start tiny-menu-bar.service   # from the next login, it starts by itself
+```
+
+Or build it with Go 1.23 or later:
 
 ```sh
 git clone https://github.com/petrosxen12/tiny_menu_bar.git
@@ -24,7 +34,7 @@ systemctl --user reenable tiny-menu-bar.service
 systemctl --user restart tiny-menu-bar.service
 ```
 
-This starts the monitor now and at every login. The service runs the binary from this folder, so keep it. If [`upx`](https://upx.github.io) is installed, `build.sh` also compresses the binary.
+The service then runs the binary from this folder, so keep it. If [`upx`](https://upx.github.io) is installed, `build.sh` also compresses the binary.
 
 ## Use
 
