@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # usage: ./power_compare.sh [service-name]
-SERVICE_NAME=${1:-system-monitor-toolbar.service}
+SERVICE_NAME=${1:-tiny-menu-bar.service}
 
 # directory to store results
 RESULTS_DIR=./power_runs

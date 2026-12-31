@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"system-monitor-tray/internal/metrics"
+	"github.com/petrosxen12/tiny_menu_bar/internal/metrics"
 )
 
 // recordingView captures what the monitor puts on screen.

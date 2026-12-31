@@ -7,7 +7,7 @@ import (
 
 	"github.com/getlantern/systray"
 
-	"system-monitor-tray/internal/metrics"
+	"github.com/petrosxen12/tiny_menu_bar/internal/metrics"
 )
 
 var topBarLabels = [3]string{"Top Bar: Left", "Top Bar: Middle", "Top Bar: Right"}

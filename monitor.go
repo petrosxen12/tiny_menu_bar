@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"system-monitor-tray/internal/metrics"
+	"github.com/petrosxen12/tiny_menu_bar/internal/metrics"
 )
 
 // view is where readings and choices are displayed.

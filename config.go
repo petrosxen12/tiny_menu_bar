@@ -9,7 +9,7 @@ import (
 	"slices"
 	"time"
 
-	"system-monitor-tray/internal/metrics"
+	"github.com/petrosxen12/tiny_menu_bar/internal/metrics"
 )
 
 const defaultInterval = 3 * time.Second
@@ -72,7 +72,7 @@ func configPath() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(dir, "system-monitor-tray", "config.json"), nil
+	return filepath.Join(dir, "tiny-menu-bar", "config.json"), nil
 }
 
 // loadConfig always returns a usable config: defaults replace whatever is

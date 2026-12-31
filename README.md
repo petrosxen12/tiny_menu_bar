@@ -1,4 +1,4 @@
-# GNOME CPU & Memory Bar
+# Tiny Menu Bar
 
 A minimal, ultra-lightweight system monitor for Linux desktops, designed for maximum battery efficiency. This project provides a GNOME-compatible system tray indicator that displays real-time CPU usage, memory usage, CPU temperature and other metrics you choose, along with scripts for optimized building and power consumption benchmarking.
 
@@ -36,7 +36,7 @@ A minimal, ultra-lightweight system monitor for Linux desktops, designed for max
   - **Top Bar: Left / Middle / Right:** Choose the metric at each position, or none.
   - **Menu Metrics:** Choose which metrics are listed in the menu.
   - **Quit:** Exit the monitor.
-- Choices are saved in `~/.config/system-monitor-tray/config.json`. Only selected metrics are read.
+- Choices are saved in `~/.config/tiny-menu-bar/config.json`. Only selected metrics are read.
 - Designed for minimal CPU usage and battery impact.
 
 #### Run Locally
@@ -51,7 +51,7 @@ go run .
 
 - Compiles a stripped binary (requires cgo, see [Requirements](#requirements)).
 - Optionally compresses it with `upx` (if available).
-- Outputs: `system-monitor-optimized`
+- Outputs: `tiny-menu-bar`
 - Sets up a user-level systemd service for auto-start on login.
 
 #### Usage
@@ -65,7 +65,7 @@ chmod +x build.sh
 
 ```sh
 systemctl --user daemon-reload
-systemctl --user enable --now system-monitor-toolbar.service
+systemctl --user enable --now tiny-menu-bar.service
 ```
 
 ---

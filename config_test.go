@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"system-monitor-tray/internal/metrics"
+	"github.com/petrosxen12/tiny_menu_bar/internal/metrics"
 )
 
 func TestSetTopBar(t *testing.T) {

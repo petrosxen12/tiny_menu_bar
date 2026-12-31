@@ -9,13 +9,13 @@ import (
 
 	"github.com/getlantern/systray"
 
-	"system-monitor-tray/internal/metrics"
+	"github.com/petrosxen12/tiny_menu_bar/internal/metrics"
 )
 
 const warmup = 500 * time.Millisecond
 
 func main() {
-	log.Println("Starting System Monitor...")
+	log.Println("Starting Tiny Menu Bar...")
 
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
@@ -30,7 +30,7 @@ func main() {
 		func() { onReady(stop) },
 		func() {
 			close(stop)
-			log.Println("System Monitor exiting...")
+			log.Println("Tiny Menu Bar exiting...")
 		},
 	)
 }
