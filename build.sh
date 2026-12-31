@@ -8,15 +8,8 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 BINARY=tiny-menu-bar
 SERVICE=tiny-menu-bar.service
 
-# systray is a cgo wrapper around GTK, so a C compiler and headers are required.
-if ! pkg-config --exists gtk+-3.0 ayatana-appindicator3-0.1; then
-    echo "Missing build dependencies. On Debian/Ubuntu run:" >&2
-    echo "  sudo apt install gcc pkg-config libgtk-3-dev libayatana-appindicator3-dev" >&2
-    exit 1
-fi
-
 echo "Building $BINARY..."
-CGO_ENABLED=1 go build -trimpath -ldflags="-s -w" -o "$BINARY" .
+CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$BINARY" .
 
 # Compress binary (optional, for even smaller size)
 if command -v upx &> /dev/null; then

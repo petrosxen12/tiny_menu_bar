@@ -55,11 +55,10 @@ func (m *monitor) run(stop, refresh <-chan struct{}, changes <-chan func(*config
 		case change := <-changes:
 			previous := m.config
 			change(&m.config)
-			// Even if nothing changed: GTK toggles a clicked check mark by itself.
-			m.view.ShowChoices(m.config)
 			if m.config.equal(previous) {
 				continue
 			}
+			m.view.ShowChoices(m.config)
 			if m.config.interval != previous.interval {
 				warmingUp = false
 				ticker.Reset(m.config.interval)

@@ -230,9 +230,8 @@ func TestRunAppliesAndSavesChanges(t *testing.T) {
 	if got := last(v.rows[metrics.Fan]); got != "fan: detailed 1" {
 		t.Errorf("row = %q", got)
 	}
-	// Initially, per change, and to restore the check mark GTK toggled by itself.
-	if len(v.choices) < 4 {
-		t.Errorf("choices shown %d times, want at least 4", len(v.choices))
+	if len(v.choices) != 3 {
+		t.Errorf("choices shown %d times, want 3: initially and per change", len(v.choices))
 	}
 }
 

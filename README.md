@@ -15,7 +15,6 @@ A lightweight system monitor for the GNOME top bar, written in Go and designed t
 You need Linux with GNOME and systemd, support for tray icons (Ubuntu has it built in; elsewhere, install the [AppIndicator extension](https://extensions.gnome.org/extension/615/appindicator-support/)), and Go 1.23 or later.
 
 ```sh
-sudo apt install gcc pkg-config libgtk-3-dev libayatana-appindicator3-dev
 git clone https://github.com/petrosxen12/tiny_menu_bar.git
 cd tiny_menu_bar
 ./build.sh
