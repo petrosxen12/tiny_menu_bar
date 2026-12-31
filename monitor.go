@@ -6,8 +6,8 @@ import (
 	"log"
 	"time"
 
-	"github.com/shirou/gopsutil/v3/cpu"
-	"github.com/shirou/gopsutil/v3/mem"
+	"github.com/shirou/gopsutil/v4/cpu"
+	"github.com/shirou/gopsutil/v4/mem"
 )
 
 // minCPUWindow is the shortest span over which a CPU percentage is meaningful:
