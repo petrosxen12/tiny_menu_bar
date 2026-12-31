@@ -42,14 +42,6 @@ go run .
 go test ./...
 ```
 
-| Path | Contents |
-|------|----------|
-| `main.go` | Startup |
-| `tray.go`, `title.go` | Menu and top bar label |
-| `monitor.go` | Update loop |
-| `config.go` | Saved choices |
-| `internal/metrics` | One file per metric, independent of GTK |
-
 To add a metric, write a constructor in `internal/metrics` and add its ID and constructor to the lists in `metrics.go`.
 
 `./power_compare.sh` measures the power and CPU use of the running service with `powerstat` and, if installed, `powerjoular`. Results go to `power_runs/`.
