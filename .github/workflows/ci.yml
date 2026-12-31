@@ -17,12 +17,8 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - name: Install GTK and appindicator headers
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gcc pkg-config libgtk-3-dev libayatana-appindicator3-dev
       - name: Build
-        run: go build -o /dev/null .
+        run: packaging/build-deb.sh 0.0.0
       - name: Vet
         run: go vet ./...
       - name: Test

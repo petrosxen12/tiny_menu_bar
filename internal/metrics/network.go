@@ -10,7 +10,7 @@ import (
 
 // newNetwork always succeeds: at login the network is often not up yet.
 func newNetwork() (Metric, error) {
-	return Metric{Network, "Network", "🌐", newNetworkSampler().sample}, nil
+	return Metric{ID: Network, Name: "Network", Icon: "🌐", Sample: newNetworkSampler().sample}, nil
 }
 
 // networkSampler reports traffic since the previous sample on the interface
@@ -33,7 +33,7 @@ func (s *networkSampler) sample() (Reading, error) {
 	iface := defaultInterface(s.routes, s.routes6)
 	if iface == "" {
 		s.iface = ""
-		return Reading{"--", "offline"}, nil
+		return Reading{Short: "--", Detail: "offline"}, nil
 	}
 	now := s.now()
 	elapsed := now.Sub(s.lastAt)
@@ -56,8 +56,8 @@ func (s *networkSampler) sample() (Reading, error) {
 		down := formatBytes(uint64((received - s.received) / elapsed.Seconds()))
 		up := formatBytes(uint64((sent - s.sent) / elapsed.Seconds()))
 		s.last = Reading{
-			"↓" + shortenBytes(down) + " ↑" + shortenBytes(up),
-			"↓ " + down + "/s ↑ " + up + "/s",
+			Short:  "↓" + shortenBytes(down) + " ↑" + shortenBytes(up),
+			Detail: "↓ " + down + "/s ↑ " + up + "/s",
 		}
 		s.lastErr = nil
 	} else {

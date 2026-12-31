@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -27,6 +28,9 @@ type config struct {
 	interval time.Duration
 	topBar   [3]string
 	menu     []string
+
+	warnings      bool
+	slowOnBattery bool
 }
 
 // configFile is the JSON form of config.
@@ -34,6 +38,8 @@ type configFile struct {
 	RefreshSeconds int      `json:"refresh_seconds"`
 	TopBar         []string `json:"top_bar"`
 	Menu           []string `json:"menu"`
+	Warnings       *bool    `json:"warnings"` // nil means the default
+	SlowOnBattery  bool     `json:"slow_on_battery"`
 }
 
 func defaultConfig() config {
@@ -41,11 +47,13 @@ func defaultConfig() config {
 		interval: defaultInterval,
 		topBar:   [3]string{metrics.CPU, metrics.Memory, metrics.CPUTemperature},
 		menu:     []string{metrics.CPU, metrics.Memory, metrics.CPUTemperature},
+		warnings: true,
 	}
 }
 
 func (c config) equal(other config) bool {
-	return c.interval == other.interval && c.topBar == other.topBar && slices.Equal(c.menu, other.menu)
+	return c.interval == other.interval && c.topBar == other.topBar && slices.Equal(c.menu, other.menu) &&
+		c.warnings == other.warnings && c.slowOnBattery == other.slowOnBattery
 }
 
 // setTopBar shows a metric at a top bar position. If it is already at another
@@ -76,7 +84,7 @@ func configPath() (string, error) {
 }
 
 // loadConfig always returns a usable config: defaults replace whatever is
-// missing or invalid.
+// missing or invalid. The error describes what is invalid.
 func loadConfig(path string) (config, error) {
 	c := defaultConfig()
 	b, err := os.ReadFile(path)
@@ -91,16 +99,43 @@ func loadConfig(path string) (config, error) {
 		return c, err
 	}
 
+	var problems []error
 	if d := time.Duration(f.RefreshSeconds) * time.Second; slices.Contains(refreshIntervals, d) {
 		c.interval = d
+	} else if d != 0 {
+		problems = append(problems, fmt.Errorf("refresh_seconds cannot be %d", f.RefreshSeconds))
 	}
 	if validTopBar(f.TopBar) {
 		c.topBar = [3]string(f.TopBar)
+	} else if f.TopBar != nil {
+		problems = append(problems, fmt.Errorf("top_bar needs 3 different metrics, not %q", f.TopBar))
 	}
 	if f.Menu != nil {
-		c.menu = slices.DeleteFunc(f.Menu, func(id string) bool { return !slices.Contains(metrics.IDs, id) })
+		c.menu = nil
+		for _, id := range f.Menu {
+			if slices.Contains(metrics.IDs, id) {
+				c.menu = append(c.menu, id)
+			} else {
+				problems = append(problems, fmt.Errorf("menu has an unknown metric %q", id))
+			}
+		}
 	}
-	return c, nil
+	if f.Warnings != nil {
+		c.warnings = *f.Warnings
+	}
+	c.slowOnBattery = f.SlowOnBattery
+	return c, errors.Join(problems...)
+}
+
+// backUpConfig keeps a copy of a file that has mistakes in it, because the next
+// change in the menu replaces the file.
+func backUpConfig(path string) (backup string, err error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return "", err
+	}
+	backup = path + ".bak"
+	return backup, os.WriteFile(backup, b, 0o644)
 }
 
 func validTopBar(ids []string) bool {
@@ -121,6 +156,8 @@ func saveConfig(path string, c config) error {
 		RefreshSeconds: int(c.interval.Seconds()),
 		TopBar:         c.topBar[:],
 		Menu:           append([]string{}, c.menu...), // never null, which would mean the default
+		Warnings:       &c.warnings,
+		SlowOnBattery:  c.slowOnBattery,
 	}, "", "  ")
 	if err != nil {
 		return err

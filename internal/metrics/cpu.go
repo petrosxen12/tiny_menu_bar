@@ -12,10 +12,10 @@ import (
 func newCPU() (Metric, error) {
 	cores := runtime.NumCPU()
 	sampler := newCPUSampler()
-	return Metric{CPU, "CPU", "⚡", func() (Reading, error) {
+	return Metric{ID: CPU, Name: "CPU", Icon: "⚡", Sample: func() (Reading, error) {
 		percent, err := sampler.sample()
 		short := fmt.Sprintf("%.0f%%", percent)
-		return Reading{short, fmt.Sprintf("%s (%d cores)", short, cores)}, err
+		return Reading{Short: short, Detail: fmt.Sprintf("%s (%d cores)", short, cores)}, err
 	}}, nil
 }
 

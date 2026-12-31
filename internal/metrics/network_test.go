@@ -50,7 +50,7 @@ func TestNetworkSampler(t *testing.T) {
 	want := func(want Reading) {
 		t.Helper()
 		if got, err := s.sample(); err != nil || got != want {
-			t.Errorf("sample() = %q, %v; want %q", got, err, want)
+			t.Errorf("sample() = %+v, %v; want %+v", got, err, want)
 		}
 	}
 
@@ -60,7 +60,7 @@ func TestNetworkSampler(t *testing.T) {
 
 	now = now.Add(2 * time.Second)
 	traffic("wlan0", "3146728", "3048") // 1.5 MB/s and 1 KB/s
-	rate := Reading{"↓1.5M ↑1.0K", "↓ 1.5 MB/s ↑ 1.0 KB/s"}
+	rate := Reading{Short: "↓1.5M ↑1.0K", Detail: "↓ 1.5 MB/s ↑ 1.0 KB/s"}
 	want(rate)
 	now = now.Add(5 * time.Millisecond)
 	want(rate) // too soon for a new one
@@ -76,5 +76,5 @@ func TestNetworkSampler(t *testing.T) {
 
 	now = now.Add(time.Second)
 	writeFiles(t, root, map[string]string{"route": routeHeader})
-	want(Reading{"--", "offline"})
+	want(Reading{Short: "--", Detail: "offline"})
 }

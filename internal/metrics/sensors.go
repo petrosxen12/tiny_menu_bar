@@ -5,10 +5,13 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // hwmonRoot is where Linux exposes hardware sensors.
 const hwmonRoot = "/sys/class/hwmon"
+
+const hotCPU = 95 // °C
 
 var errNoSensor = errors.New("no sensor found")
 
@@ -35,7 +38,13 @@ func newCPUTemperature() (Metric, error) {
 	if err != nil {
 		return Metric{}, fmt.Errorf("CPU temperature: %w", err)
 	}
-	return Metric{CPUTemperature, "CPU temperature", "🌡️", s.temperature}, nil
+	hot := lasting{now: time.Now, atLeast: 10 * time.Second}
+	return Metric{ID: CPUTemperature, Name: "CPU temperature", Icon: "🌡️", Alerts: true, Sample: func() (Reading, error) {
+		degrees, err := s.sample()
+		r := temperatureReading(degrees)
+		r.Alert = hot.sample(err == nil && degrees >= hotCPU)
+		return r, err
+	}}, nil
 }
 
 func newSSDTemperature() (Metric, error) {
@@ -43,7 +52,10 @@ func newSSDTemperature() (Metric, error) {
 	if err != nil {
 		return Metric{}, fmt.Errorf("SSD temperature: %w", err)
 	}
-	return Metric{SSDTemperature, "SSD temperature", "💽", s.temperature}, nil
+	return Metric{ID: SSDTemperature, Name: "SSD temperature", Icon: "💽", Sample: func() (Reading, error) {
+		degrees, err := s.sample()
+		return temperatureReading(degrees), err
+	}}, nil
 }
 
 func newFan() (Metric, error) {
@@ -51,9 +63,9 @@ func newFan() (Metric, error) {
 	if err != nil {
 		return Metric{}, fmt.Errorf("fan: %w", err)
 	}
-	return Metric{Fan, "Fan", "🌀", func() (Reading, error) {
+	return Metric{ID: Fan, Name: "Fan", Icon: "🌀", Sample: func() (Reading, error) {
 		rpm, err := s.sample()
-		return Reading{fmt.Sprintf("%.0f", rpm), fmt.Sprintf("%.0f RPM", rpm)}, err
+		return Reading{Short: fmt.Sprintf("%.0f", rpm), Detail: fmt.Sprintf("%.0f RPM", rpm)}, err
 	}}, nil
 }
 
@@ -109,10 +121,28 @@ func (s *sensor) sample() (float64, error) {
 	return value / s.scale, err
 }
 
-func (s *sensor) temperature() (Reading, error) {
-	degrees, err := s.sample()
+func temperatureReading(degrees float64) Reading {
 	text := fmt.Sprintf("%.0f°C", degrees)
-	return Reading{text, text}, err
+	return Reading{Short: text, Detail: text}
+}
+
+// lasting tells a lasting condition from a short one, such as the brief heat
+// peaks that are normal for laptop CPUs.
+type lasting struct {
+	now     func() time.Time
+	atLeast time.Duration
+	since   time.Time // zero while the condition does not hold
+}
+
+func (l *lasting) sample(holds bool) bool {
+	if !holds {
+		l.since = time.Time{}
+		return false
+	}
+	if l.since.IsZero() {
+		l.since = l.now()
+	}
+	return l.now().Sub(l.since) >= l.atLeast
 }
 
 func findTemperature(root string, names []sensorName) (string, error) {

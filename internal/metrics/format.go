@@ -13,7 +13,7 @@ type usageStats struct {
 
 func (s usageStats) reading() Reading {
 	short := fmt.Sprintf("%.0f%%", s.percent)
-	return Reading{short, fmt.Sprintf("%s / %s (%s)", formatBytes(s.used), formatBytes(s.total), short)}
+	return Reading{Short: short, Detail: fmt.Sprintf("%s / %s (%s)", formatBytes(s.used), formatBytes(s.total), short)}
 }
 
 func formatBytes(bytes uint64) string {

@@ -1,0 +1,10 @@
+[
+  ["shot", 1500],
+  ["choose", "Top Bar: Right", "Battery"],
+  ["choose", "Show in Menu", "Battery power"],
+  ["describe", "After choosing metrics"],
+  ["shot", 2000],
+  ["close"],
+  ["signal", "put power_supply/BAT1/capacity 9"],
+  ["shot", 3000]
+]
