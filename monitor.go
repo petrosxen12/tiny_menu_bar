@@ -70,6 +70,7 @@ type view interface {
 	SetTitle(string)
 	SetCPU(string)
 	SetMemory(string)
+	SetTemperature(string)
 	SelectInterval(index int)
 }
 
@@ -80,11 +81,13 @@ type monitor struct {
 	cores        int
 	view         view
 
+	sampleTemperature func() (float64, error) // nil without a CPU sensor
+
 	warmup    time.Duration // delay before the first reading
 	intervals []time.Duration
 	selected  int // index into intervals
 
-	title, cpuText, memoryText string // currently displayed
+	title, cpuText, memoryText, temperatureText string // currently displayed
 }
 
 // run updates the view periodically and on request until stop is closed.
@@ -134,7 +137,20 @@ func (m *monitor) update() {
 			formatBytes(stats.used), formatBytes(stats.total), memoryShort)
 	}
 
-	setIfChanged(&m.title, "⚡"+cpuShort+" 💾"+memoryShort, m.view.SetTitle)
+	title := "⚡" + cpuShort + " 💾" + memoryShort
+	if m.sampleTemperature != nil {
+		temperatureShort, temperatureText := "--", "CPU temperature: unavailable"
+		if degrees, err := m.sampleTemperature(); err != nil {
+			log.Printf("Error getting CPU temperature: %v", err)
+		} else {
+			temperatureShort = fmt.Sprintf("%.0f°C", degrees)
+			temperatureText = "CPU temperature: " + temperatureShort
+		}
+		title += " 🌡️" + temperatureShort
+		setIfChanged(&m.temperatureText, temperatureText, m.view.SetTemperature)
+	}
+
+	setIfChanged(&m.title, title, m.view.SetTitle)
 	setIfChanged(&m.cpuText, cpuText, m.view.SetCPU)
 	setIfChanged(&m.memoryText, memoryText, m.view.SetMemory)
 }

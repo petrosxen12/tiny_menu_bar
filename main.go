@@ -28,12 +28,15 @@ var refreshIntervals = []time.Duration{
 // systray does not support tooltips on Linux.
 type trayView struct {
 	cpu, memory *systray.MenuItem
+	temperature *systray.MenuItem // nil without a CPU sensor
 	intervals   []*systray.MenuItem
 }
 
 func (v *trayView) SetTitle(s string)  { setTitle(s) }
 func (v *trayView) SetCPU(s string)    { v.cpu.SetTitle(s) }
 func (v *trayView) SetMemory(s string) { v.memory.SetTitle(s) }
+
+func (v *trayView) SetTemperature(s string) { v.temperature.SetTitle(s) }
 
 func (v *trayView) SelectInterval(index int) {
 	for i, item := range v.intervals {
@@ -53,6 +56,14 @@ func onReady(stop <-chan struct{}) {
 	v := &trayView{
 		cpu:    systray.AddMenuItem("CPU: --", ""),
 		memory: systray.AddMenuItem("Memory: --", ""),
+	}
+
+	var sampleTemperature func() (float64, error)
+	if t, err := newCPUTemperature(hwmonRoot); err != nil {
+		log.Printf("Not showing the CPU temperature: %v", err)
+	} else {
+		sampleTemperature = t.sample
+		v.temperature = systray.AddMenuItem("CPU temperature: --", "")
 	}
 
 	systray.AddSeparator()
@@ -86,6 +97,8 @@ func onReady(stop <-chan struct{}) {
 		warmup:       warmup,
 		intervals:    refreshIntervals,
 		selected:     defaultInterval,
+
+		sampleTemperature: sampleTemperature,
 	}
 	m.run(stop, refresh.ClickedCh, selected)
 }
