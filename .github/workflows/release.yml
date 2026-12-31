@@ -13,6 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      actions: write # to start CI
       contents: write
       issues: write # for the labels it uses to track its pull requests
       pull-requests: write
@@ -24,6 +25,14 @@ jobs:
         id: release
         with:
           release-type: go
+      # GitHub does not start workflows for pull requests opened by a workflow,
+      # but master only accepts changes that passed CI.
+      - name: Start CI for the release pull request
+        if: steps.release.outputs.prs_created == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ fromJSON(steps.release.outputs.pr).headBranchName }}
+        run: gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
 
   packages:
     needs: release-please
