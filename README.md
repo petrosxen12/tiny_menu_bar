@@ -1,13 +1,13 @@
 # GNOME CPU & Memory Bar
 
-A minimal, ultra-lightweight system monitor for Linux desktops, designed for maximum battery efficiency. This project provides a GNOME-compatible system tray indicator that displays real-time CPU and memory usage, along with scripts for optimized building and power consumption benchmarking.
+A minimal, ultra-lightweight system monitor for Linux desktops, designed for maximum battery efficiency. This project provides a GNOME-compatible system tray indicator that displays real-time CPU usage, memory usage and CPU temperature, along with scripts for optimized building and power consumption benchmarking.
 
 ---
 
 ## Features
 
 - **System Tray Monitor:**
-  Displays CPU and memory usage in the GNOME system tray with live updates.
+  Displays CPU usage, memory usage and CPU temperature in the GNOME system tray with live updates.
 - **Configurable Refresh Interval:**
   Easily change how often stats are updated (1s, 3s, 5s, 10s) from the tray menu.
 - **Ultra-Optimized Build:**
@@ -19,11 +19,12 @@ A minimal, ultra-lightweight system monitor for Linux desktops, designed for max
 
 ## Components
 
-### 1. `main.go`, `monitor.go` — System Tray Monitor
+### 1. `main.go`, `monitor.go`, `additional_metrics.go` — System Tray Monitor
 
 - Written in Go, using [`systray`](https://github.com/getlantern/systray) and [`gopsutil`](https://github.com/shirou/gopsutil).
-- Shows CPU and memory usage as tray icon text (e.g., `⚡23% 💾45%`).
-- The menu shows detailed stats: CPU %, core count, and memory used/total.
+- Shows CPU usage, memory usage and CPU temperature as tray icon text (e.g., `⚡23% 💾45% 🌡️45°C`).
+- The menu shows detailed stats: CPU %, core count, memory used/total, and CPU temperature.
+- The temperature is that of the CPU itself, not the laptop surface. It is hidden if no supported Intel, AMD or ARM sensor is found.
 - CPU usage is averaged over the time since the previous update.
 - Menu options:
   - **Refresh Now:** Manually update stats.
@@ -81,7 +82,7 @@ chmod +x power_compare.sh
 
 ## Requirements
 
-- Go 1.21+, a C compiler, and GTK/AppIndicator headers (for building):
+- Go 1.23+, a C compiler, and GTK/AppIndicator headers (for building):
   `sudo apt install gcc pkg-config libgtk-3-dev libayatana-appindicator3-dev`
 - Linux with systemd and GNOME (for tray integration)
 - `powerstat`, `powerjoular` (optional, for benchmarking)

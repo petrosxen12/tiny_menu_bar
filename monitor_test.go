@@ -14,6 +14,7 @@ type recordingView struct {
 	titles   []string
 	cpu      []string
 	memory   []string
+	temps    []string
 	selected []int
 }
 
@@ -26,6 +27,11 @@ func (v *recordingView) SetCPU(s string) { v.mu.Lock(); v.cpu = append(v.cpu, s)
 func (v *recordingView) SetMemory(s string) {
 	v.mu.Lock()
 	v.memory = append(v.memory, s)
+	v.mu.Unlock()
+}
+func (v *recordingView) SetTemperature(s string) {
+	v.mu.Lock()
+	v.temps = append(v.temps, s)
 	v.mu.Unlock()
 }
 func (v *recordingView) SelectInterval(i int) {
@@ -75,6 +81,36 @@ func TestUpdateShowsReadings(t *testing.T) {
 	}
 	if got, want := last(v.memory), "Memory: 4.0 GB / 16.0 GB (25%)"; got != want {
 		t.Errorf("memory = %q, want %q", got, want)
+	}
+	if len(v.temps) != 0 {
+		t.Errorf("temperature = %q, want none without a sensor", v.temps)
+	}
+}
+
+func TestUpdateShowsTemperature(t *testing.T) {
+	v := &recordingView{}
+	var err error
+	m := &monitor{
+		sampleCPU:         func() (float64, error) { return 23.4, nil },
+		sampleMemory:      steadyMemory,
+		sampleTemperature: func() (float64, error) { return 45.4, err },
+		view:              v,
+	}
+	m.update()
+	if got, want := last(v.titles), "⚡23% 💾25% 🌡️45°C"; got != want {
+		t.Errorf("title = %q, want %q", got, want)
+	}
+	if got, want := last(v.temps), "CPU temperature: 45°C"; got != want {
+		t.Errorf("temperature = %q, want %q", got, want)
+	}
+
+	err = errors.New("boom")
+	m.update()
+	if got, want := last(v.titles), "⚡23% 💾25% 🌡️--"; got != want {
+		t.Errorf("title = %q, want %q", got, want)
+	}
+	if got, want := last(v.temps), "CPU temperature: unavailable"; got != want {
+		t.Errorf("temperature = %q, want %q", got, want)
 	}
 }
 
