@@ -1,0 +1,142 @@
+
+== After choosing metrics
+Top bar: ⚡16% 💾14% 🔋78%
+  CPU: 16% (12 cores)
+  Memory: 4.3 GB / 30.6 GB (14%)
+  CPU temperature: 46°C
+  Battery power: 6.4 W, discharging
+  SSD temperature: 39°C
+  ---
+  Open System Monitor
+  Refresh Now
+  Refresh Interval: 3 seconds
+  Top Bar: Left: ⚡ CPU
+  Top Bar: Middle: 💾 Memory
+  Top Bar: Right: 🔋 Battery
+  Show in Menu: CPU, Memory, CPU temperature, Battery power, SSD temperature
+  Warnings [x]
+  ---
+  Quit
+SIGNAL put power_supply/BAT1/capacity 9
+
+== Low battery
+Top bar: ⚡6% 💾14% ⚠️🔋9%
+  CPU: 6% (12 cores)
+  Memory: 4.2 GB / 30.6 GB (14%)
+  CPU temperature: 46°C
+  Battery power: 6.4 W, discharging
+  SSD temperature: 39°C
+  ---
+  Open System Monitor
+  Refresh Now
+  Refresh Interval: 3 seconds
+  Top Bar: Left: ⚡ CPU
+  Top Bar: Middle: 💾 Memory
+  Top Bar: Right: 🔋 Battery
+  Show in Menu: CPU, Memory, CPU temperature, Battery power, SSD temperature
+  Warnings [x]
+  ---
+  Quit
+SIGNAL put power_supply/BAT1/status Charging
+SIGNAL put hwmon/hwmon0/temp1_input 99000
+
+== The CPU just got hot
+Top bar: ⚡9% 💾14% 🔋9%
+  CPU: 9% (12 cores)
+  Memory: 4.3 GB / 30.6 GB (14%)
+  CPU temperature: 99°C
+  Battery power: 6.4 W, charging
+  SSD temperature: 39°C
+  ---
+  Open System Monitor
+  Refresh Now
+  Refresh Interval: 3 seconds
+  Top Bar: Left: ⚡ CPU
+  Top Bar: Middle: 💾 Memory
+  Top Bar: Right: 🔋 Battery
+  Show in Menu: CPU, Memory, CPU temperature, Battery power, SSD temperature
+  Warnings [x]
+  ---
+  Quit
+
+== The CPU stays hot
+Top bar: ⚡21% 💾14% 🔋9% ⚠️🌡️99°C
+  CPU: 21% (12 cores)
+  Memory: 4.3 GB / 30.6 GB (14%)
+  ⚠️ CPU temperature: 99°C
+  Battery power: 6.4 W, charging
+  SSD temperature: 39°C
+  ---
+  Open System Monitor
+  Refresh Now
+  Refresh Interval: 3 seconds
+  Top Bar: Left: ⚡ CPU
+  Top Bar: Middle: 💾 Memory
+  Top Bar: Right: 🔋 Battery
+  Show in Menu: CPU, Memory, CPU temperature, Battery power, SSD temperature
+  Warnings [x]
+  ---
+  Quit
+
+== Warnings off
+Top bar: ⚡28% 💾14% 🔋9%
+  CPU: 28% (12 cores)
+  Memory: 4.4 GB / 30.6 GB (14%)
+  CPU temperature: 99°C
+  Battery power: 6.4 W, charging
+  SSD temperature: 39°C
+  ---
+  Open System Monitor
+  Refresh Now
+  Refresh Interval: 3 seconds
+  Top Bar: Left: ⚡ CPU
+  Top Bar: Middle: 💾 Memory
+  Top Bar: Right: 🔋 Battery
+  Show in Menu: CPU, Memory, CPU temperature, Battery power, SSD temperature
+  Warnings
+  ---
+  Quit
+SIGNAL put hwmon/hwmon0/temp1_input 46000
+
+== Battery traded places
+Top bar: 🔋9% 💾15% ⚡17%
+  CPU: 17% (12 cores)
+  Memory: 4.5 GB / 30.6 GB (15%)
+  CPU temperature: 46°C
+  Battery power: 6.4 W, charging
+  SSD temperature: 39°C
+  ---
+  Open System Monitor
+  Refresh Now
+  Refresh Interval: 3 seconds, 10 seconds on battery
+  Top Bar: Left: 🔋 Battery
+  Top Bar: Middle: 💾 Memory
+  Top Bar: Right: ⚡ CPU
+  Show in Menu: CPU, Memory, CPU temperature, Battery power, SSD temperature
+  Warnings
+  ---
+  Quit
+SIGNAL restart
+
+== After a restart
+Top bar: 🔋9% 💾14% ⚡11%
+  CPU: 11% (12 cores)
+  Memory: 4.2 GB / 30.6 GB (14%)
+  CPU temperature: 46°C
+  Battery power: 6.4 W, charging
+  SSD temperature: 39°C
+  ---
+  Open System Monitor
+  Refresh Now
+  Refresh Interval: 3 seconds, 10 seconds on battery
+  Top Bar: Left: 🔋 Battery
+  Top Bar: Middle: 💾 Memory
+  Top Bar: Right: ⚡ CPU
+  Show in Menu: CPU, Memory, CPU temperature, Battery power, SSD temperature
+  Warnings
+  ---
+  Quit
+
+== Open windows
+Windows: net.nokyan.Resources
+DONE
