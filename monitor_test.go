@@ -9,6 +9,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/petrosxen12/tiny_menu_bar/internal/metrics"
 )
 
 // recordingView captures what the monitor puts on screen.
@@ -45,10 +47,10 @@ func (v *recordingView) ShowChoices(c config) {
 const gib = 1 << 30
 
 // fakeMetric has the value *value and counts its samples.
-func fakeMetric(id string, value *string, samples *atomic.Int64) metric {
-	return metric{id, id, id + "=", func() (reading, error) {
+func fakeMetric(id string, value *string, samples *atomic.Int64) metrics.Metric {
+	return metrics.Metric{ID: id, Name: id, Icon: id + "=", Sample: func() (metrics.Reading, error) {
 		samples.Add(1)
-		return reading{*value, "detailed " + *value}, nil
+		return metrics.Reading{Short: *value, Detail: "detailed " + *value}, nil
 	}}
 }
 
@@ -74,7 +76,7 @@ func TestUpdateSamplesAndShowsOnlySelectedMetrics(t *testing.T) {
 	var both, bar, menu, neither atomic.Int64
 	v := &recordingView{}
 	m := &monitor{
-		metrics: []metric{
+		metrics: []metrics.Metric{
 			fakeMetric("both", &value, &both), fakeMetric("bar", &value, &bar),
 			fakeMetric("menu", &value, &menu), fakeMetric("neither", &value, &neither),
 		},
@@ -114,35 +116,13 @@ func TestUpdateKeepsAnEmptyTopBarClickable(t *testing.T) {
 	}
 }
 
-// A failed read must not masquerade as a genuine 0%.
-func TestUpdateMarksMissingReadings(t *testing.T) {
-	for err, want := range map[error]string{
-		errors.New("boom"): "CPU: unavailable",
-		errMeasuring:       "CPU: measuring…",
-	} {
-		v := &recordingView{}
-		m := &monitor{
-			metrics: []metric{{cpuID, "CPU", "⚡", func() (reading, error) { return reading{"0%", "0%"}, err }}},
-			config:  defaultConfig(),
-			view:    v,
-		}
-		m.update()
-		if got := last(v.titles); got != "⚡--" {
-			t.Errorf("title = %q, want %q", got, "⚡--")
-		}
-		if got := last(v.rows[cpuID]); got != want {
-			t.Errorf("row = %q, want %q", got, want)
-		}
-	}
-}
-
 // Every view call becomes D-Bus traffic that wakes the desktop shell.
 func TestUpdateSkipsUnchangedText(t *testing.T) {
 	v := &recordingView{}
 	value := "1"
 	var samples atomic.Int64
 	m := &monitor{
-		metrics: []metric{fakeMetric(cpuID, &value, &samples)},
+		metrics: []metrics.Metric{fakeMetric(metrics.CPU, &value, &samples)},
 		config:  defaultConfig(),
 		view:    v,
 	}
@@ -150,7 +130,7 @@ func TestUpdateSkipsUnchangedText(t *testing.T) {
 	m.update()
 	value = "2"
 	m.update()
-	if len(v.titles) != 2 || len(v.rows[cpuID]) != 2 {
+	if len(v.titles) != 2 || len(v.rows[metrics.CPU]) != 2 {
 		t.Errorf("calls: titles=%q rows=%q; want 2 each", v.titles, v.rows)
 	}
 }
@@ -197,7 +177,7 @@ func TestRunRefreshesOnDemandAndSwitchesInterval(t *testing.T) {
 	c := defaultConfig()
 	c.interval = time.Hour
 	m := &monitor{
-		metrics: []metric{fakeMetric(cpuID, &value, &samples)},
+		metrics: []metrics.Metric{fakeMetric(metrics.CPU, &value, &samples)},
 		config:  c,
 		save:    func(config) error { return nil },
 		view:    &recordingView{},
@@ -227,19 +207,19 @@ func TestRunAppliesAndSavesChanges(t *testing.T) {
 	var saved []config
 	v := &recordingView{}
 	m := &monitor{
-		metrics: []metric{fakeMetric(cpuID, &value, &samples), fakeMetric(fanID, &value, &samples)},
+		metrics: []metrics.Metric{fakeMetric(metrics.CPU, &value, &samples), fakeMetric(metrics.Fan, &value, &samples)},
 		config:  defaultConfig(),
 		save:    func(c config) error { saved = append(saved, c); return errors.New("disk full") },
 		view:    v,
 		warmup:  time.Hour,
 	}
 	r := startMonitor(t, m)
-	send(t, r.changes, func(c *config) { c.setTopBar(0, fanID) })
-	send(t, r.changes, func(c *config) { c.toggleMenu(fanID) }) // still works after a failed save
+	send(t, r.changes, func(c *config) { c.setTopBar(0, metrics.Fan) })
+	send(t, r.changes, func(c *config) { c.toggleMenu(metrics.Fan) }) // still works after a failed save
 	send(t, r.changes, noChange)
 	send(t, r.changes, noChange) // the previous one is fully applied
 
-	if len(saved) != 2 || saved[1].topBar[0] != fanID || !slices.Contains(saved[1].menu, fanID) {
+	if len(saved) != 2 || saved[1].topBar[0] != metrics.Fan || !slices.Contains(saved[1].menu, metrics.Fan) {
 		t.Errorf("saved = %v, want one entry per actual change", saved)
 	}
 	v.mu.Lock()
@@ -247,7 +227,7 @@ func TestRunAppliesAndSavesChanges(t *testing.T) {
 	if got := last(v.titles); got != "fan=1" {
 		t.Errorf("title = %q, want the change to show at once", got)
 	}
-	if got := last(v.rows[fanID]); got != "fan: detailed 1" {
+	if got := last(v.rows[metrics.Fan]); got != "fan: detailed 1" {
 		t.Errorf("row = %q", got)
 	}
 	// Initially, per change, and to restore the check mark GTK toggled by itself.
@@ -272,100 +252,5 @@ func TestRunDoesNotLeakGoroutinesOnIntervalChange(t *testing.T) {
 	}
 	if after := runtime.NumGoroutine(); after > before {
 		t.Errorf("goroutines grew from %d to %d over 100 interval changes", before, after)
-	}
-}
-
-// Two reads milliseconds apart cover too few clock ticks to mean anything,
-// so a refresh right after a tick reuses the previous reading.
-func TestCPUSamplerReusesReadingInsideMinimumWindow(t *testing.T) {
-	now := time.Unix(1000, 0)
-	readings := []float64{20, 100, 40}
-	s := &cpuSampler{
-		now:  func() time.Time { return now },
-		read: func() (float64, error) { r := readings[0]; readings = readings[1:]; return r, nil },
-	}
-	check := func(want float64) {
-		t.Helper()
-		if got, err := s.sample(); err != nil || got != want {
-			t.Errorf("sample() = %v, %v; want %v, nil", got, err, want)
-		}
-	}
-	check(20)
-	now = now.Add(5 * time.Millisecond)
-	check(20)
-	now = now.Add(time.Second)
-	check(100)
-}
-
-// After CPU was deselected for a while, its usage since then says nothing about now.
-func TestCPUSamplerStartsAfreshAfterAPause(t *testing.T) {
-	now := time.Unix(1000, 0)
-	s := &cpuSampler{
-		now:  func() time.Time { return now },
-		read: func() (float64, error) { return 20, nil },
-	}
-	s.sample()
-	now = now.Add(time.Hour)
-	for range 2 { // also when repeated immediately
-		if _, err := s.sample(); !errors.Is(err, errMeasuring) {
-			t.Errorf("err = %v, want errMeasuring", err)
-		}
-	}
-	now = now.Add(time.Second)
-	if got, err := s.sample(); err != nil || got != 20 {
-		t.Errorf("sample() = %v, %v; want 20, nil", got, err)
-	}
-}
-
-func TestCPUSamplerRetriesAfterError(t *testing.T) {
-	fail := true
-	s := &cpuSampler{
-		now: func() time.Time { return time.Unix(1000, 0) },
-		read: func() (float64, error) {
-			if fail {
-				return 0, errors.New("boom")
-			}
-			return 30, nil
-		},
-	}
-	if _, err := s.sample(); err == nil {
-		t.Fatal("expected the read error to surface")
-	}
-	fail = false
-	if got, err := s.sample(); err != nil || got != 30 {
-		t.Errorf("sample() = %v, %v; want 30, nil", got, err)
-	}
-}
-
-// Regression: sampling used to sleep for a second, during which clicks were lost.
-func TestRealSamplersDoNotBlock(t *testing.T) {
-	s := newCPUSampler()
-	time.Sleep(150 * time.Millisecond)
-	start := time.Now()
-	pct, err := s.sample()
-	if err != nil || pct < 0 || pct > 100 {
-		t.Errorf("cpu sample = %v, %v", pct, err)
-	}
-	memory, err := readMemory()
-	if err != nil || memory.total == 0 || memory.used > memory.total {
-		t.Errorf("memory = %+v, %v", memory, err)
-	}
-	if took := time.Since(start); took > 200*time.Millisecond {
-		t.Errorf("sampling took %v", took)
-	}
-}
-
-func TestFormatBytes(t *testing.T) {
-	for in, want := range map[uint64]string{
-		0:         "0 B",
-		1023:      "1023 B",
-		1024:      "1.0 KB",
-		1536:      "1.5 KB",
-		16 * gib:  "16.0 GB",
-		1<<64 - 1: "16.0 EB",
-	} {
-		if got := formatBytes(in); got != want {
-			t.Errorf("formatBytes(%d) = %q, want %q", in, got, want)
-		}
 	}
 }

@@ -8,7 +8,18 @@ import (
 	"path/filepath"
 	"slices"
 	"time"
+
+	"github.com/petrosxen12/tiny_menu_bar/internal/metrics"
 )
+
+const defaultInterval = 3 * time.Second
+
+var refreshIntervals = []time.Duration{
+	1 * time.Second,
+	3 * time.Second,
+	5 * time.Second,
+	10 * time.Second,
+}
 
 // config holds the user's choices. Metrics are referred to by ID, and "" is an
 // empty top bar position.
@@ -28,8 +39,8 @@ type configFile struct {
 func defaultConfig() config {
 	return config{
 		interval: defaultInterval,
-		topBar:   [3]string{cpuID, memoryID, cpuTemperatureID},
-		menu:     []string{cpuID, memoryID, cpuTemperatureID},
+		topBar:   [3]string{metrics.CPU, metrics.Memory, metrics.CPUTemperature},
+		menu:     []string{metrics.CPU, metrics.Memory, metrics.CPUTemperature},
 	}
 }
 
@@ -61,7 +72,7 @@ func configPath() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(dir, "system-monitor-tray", "config.json"), nil
+	return filepath.Join(dir, "tiny-menu-bar", "config.json"), nil
 }
 
 // loadConfig always returns a usable config: defaults replace whatever is
@@ -87,7 +98,7 @@ func loadConfig(path string) (config, error) {
 		c.topBar = [3]string(f.TopBar)
 	}
 	if f.Menu != nil {
-		c.menu = slices.DeleteFunc(f.Menu, func(id string) bool { return !slices.Contains(metricIDs, id) })
+		c.menu = slices.DeleteFunc(f.Menu, func(id string) bool { return !slices.Contains(metrics.IDs, id) })
 	}
 	return c, nil
 }
@@ -97,7 +108,7 @@ func validTopBar(ids []string) bool {
 		return false
 	}
 	for i, id := range ids {
-		if id != "" && (!slices.Contains(metricIDs, id) || slices.Contains(ids[:i], id)) {
+		if id != "" && (!slices.Contains(metrics.IDs, id) || slices.Contains(ids[:i], id)) {
 			return false
 		}
 	}

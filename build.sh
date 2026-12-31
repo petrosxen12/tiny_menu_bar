@@ -1,12 +1,12 @@
 #!/bin/bash
 
-# Build a small system monitor binary and install its systemd user service.
+# Build a small binary and install its systemd user service.
 
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
-BINARY=system-monitor-optimized
-SERVICE=system-monitor-toolbar.service
+BINARY=tiny-menu-bar
+SERVICE=tiny-menu-bar.service
 
 # systray is a cgo wrapper around GTK, so a C compiler and headers are required.
 if ! pkg-config --exists gtk+-3.0 ayatana-appindicator3-0.1; then
@@ -32,7 +32,7 @@ mkdir -p "$SERVICE_DIR"
 # Restart=on-failure, not always: otherwise "Quit" in the menu is undone by systemd.
 cat > "$SERVICE_DIR/$SERVICE" << UNIT
 [Unit]
-Description=Ultra-Light System Monitor
+Description=Tiny Menu Bar system monitor
 After=graphical-session.target
 
 [Service]

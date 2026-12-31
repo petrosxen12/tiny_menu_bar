@@ -1,4 +1,4 @@
-module system-monitor-tray
+module github.com/petrosxen12/tiny_menu_bar
 
 go 1.23.0
 
