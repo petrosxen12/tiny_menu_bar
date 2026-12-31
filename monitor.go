@@ -4,27 +4,35 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/shirou/gopsutil/v4/cpu"
 	"github.com/shirou/gopsutil/v4/mem"
 )
 
-// minCPUWindow is the shortest span over which a CPU percentage is meaningful:
-// the kernel accounts CPU time in ticks of up to 10ms.
-const minCPUWindow = 100 * time.Millisecond
+const (
+	// minRateWindow is the shortest span over which a rate is meaningful: the
+	// kernel accounts CPU time in ticks of up to 10ms.
+	minRateWindow = 100 * time.Millisecond
+	// maxRateWindow is the longest span that still describes "now". A metric that
+	// was not selected for a while has to start measuring afresh.
+	maxRateWindow = 30 * time.Second
+)
 
-type memoryStats struct {
+// usageStats describes how much of some space, in bytes, is in use.
+type usageStats struct {
 	used, total uint64
 	percent     float64
 }
 
-func readMemory() (memoryStats, error) {
+func readMemory() (usageStats, error) {
 	v, err := mem.VirtualMemory()
 	if err != nil {
-		return memoryStats{}, err
+		return usageStats{}, err
 	}
-	return memoryStats{used: v.Used, total: v.Total, percent: v.UsedPercent}, nil
+	return usageStats{used: v.Used, total: v.Total, percent: v.UsedPercent}, nil
 }
 
 // cpuSampler reports CPU usage since the previous sample, without blocking.
@@ -32,11 +40,12 @@ type cpuSampler struct {
 	now    func() time.Time
 	read   func() (float64, error)
 	last   float64
+	err    error // that came with last
 	lastAt time.Time
 }
 
 func newCPUSampler() *cpuSampler {
-	return &cpuSampler{now: time.Now, read: cpuSinceLastRead}
+	return &cpuSampler{now: time.Now, read: cpuSinceLastRead, err: errMeasuring, lastAt: time.Now()}
 }
 
 // cpuSinceLastRead returns usage since the previous call; gopsutil takes the
@@ -54,44 +63,48 @@ func cpuSinceLastRead() (float64, error) {
 
 func (s *cpuSampler) sample() (float64, error) {
 	now := s.now()
-	if !s.lastAt.IsZero() && now.Sub(s.lastAt) < minCPUWindow {
-		return s.last, nil
+	if !s.lastAt.IsZero() && now.Sub(s.lastAt) < minRateWindow {
+		return s.last, s.err
 	}
+	stale := !s.lastAt.IsZero() && now.Sub(s.lastAt) > maxRateWindow
 	usage, err := s.read()
 	if err != nil {
 		return 0, err
 	}
-	s.last, s.lastAt = usage, now
-	return usage, nil
+	s.last, s.err, s.lastAt = usage, nil, now
+	if stale {
+		s.last, s.err = 0, errMeasuring
+	}
+	return s.last, s.err
 }
 
-// view is where readings are displayed.
+// view is where readings and choices are displayed.
 type view interface {
 	SetTitle(string)
-	SetCPU(string)
-	SetMemory(string)
-	SetTemperature(string)
-	SelectInterval(index int)
+	SetRow(id, text string) // also shows the row if it was hidden
+	HideRow(id string)
+	ShowChoices(config)
 }
+
+// emptyTitle keeps the menu reachable when no metric is in the top bar.
+const emptyTitle = "📊"
 
 // monitor owns all sampling state; only the goroutine in run touches it.
 type monitor struct {
-	sampleCPU    func() (float64, error)
-	sampleMemory func() (memoryStats, error)
-	cores        int
-	view         view
+	metrics []metric // available ones, in display order
+	config  config
+	save    func(config) error
+	view    view
+	warmup  time.Duration // delay before the first reading
 
-	sampleTemperature func() (float64, error) // nil without a CPU sensor
-
-	warmup    time.Duration // delay before the first reading
-	intervals []time.Duration
-	selected  int // index into intervals
-
-	title, cpuText, memoryText, temperatureText string // currently displayed
+	title string            // currently displayed
+	rows  map[string]string // currently displayed, by metric ID
 }
 
 // run updates the view periodically and on request until stop is closed.
-func (m *monitor) run(stop, refresh <-chan struct{}, interval <-chan int) {
+// Functions received from changes edit the user's choices.
+func (m *monitor) run(stop, refresh <-chan struct{}, changes <-chan func(*config)) {
+	m.view.ShowChoices(m.config)
 	ticker := time.NewTicker(m.warmup)
 	defer ticker.Stop()
 	warmingUp := true
@@ -103,64 +116,90 @@ func (m *monitor) run(stop, refresh <-chan struct{}, interval <-chan int) {
 		case <-ticker.C:
 			if warmingUp {
 				warmingUp = false
-				ticker.Reset(m.intervals[m.selected])
+				ticker.Reset(m.config.interval)
 			}
 			m.update()
 		case <-refresh:
 			m.update()
-		case i := <-interval:
-			m.selected = i
-			warmingUp = false
-			ticker.Reset(m.intervals[i])
-			m.view.SelectInterval(i)
+		case change := <-changes:
+			previous := m.config
+			change(&m.config)
+			// Even if nothing changed: GTK toggles a clicked check mark by itself.
+			m.view.ShowChoices(m.config)
+			if m.config.equal(previous) {
+				continue
+			}
+			if m.config.interval != previous.interval {
+				warmingUp = false
+				ticker.Reset(m.config.interval)
+			}
 			m.update()
-			log.Printf("Refresh interval changed to %v", m.intervals[i])
+			if err := m.save(m.config); err != nil {
+				log.Printf("Error saving settings: %v", err)
+			}
 		}
 	}
 }
 
+// update samples only the selected metrics, to save power.
 func (m *monitor) update() {
-	cpuShort, cpuText := "--", "CPU: unavailable"
-	if usage, err := m.sampleCPU(); err != nil {
-		log.Printf("Error getting CPU usage: %v", err)
-	} else {
-		cpuShort = fmt.Sprintf("%.0f%%", usage)
-		cpuText = fmt.Sprintf("CPU: %s (%d cores)", cpuShort, m.cores)
-	}
-
-	memoryShort, memoryText := "--", "Memory: unavailable"
-	if stats, err := m.sampleMemory(); err != nil {
-		log.Printf("Error getting memory usage: %v", err)
-	} else {
-		memoryShort = fmt.Sprintf("%.0f%%", stats.percent)
-		memoryText = fmt.Sprintf("Memory: %s / %s (%s)",
-			formatBytes(stats.used), formatBytes(stats.total), memoryShort)
-	}
-
-	title := "⚡" + cpuShort + " 💾" + memoryShort
-	if m.sampleTemperature != nil {
-		temperatureShort, temperatureText := "--", "CPU temperature: unavailable"
-		if degrees, err := m.sampleTemperature(); err != nil {
-			log.Printf("Error getting CPU temperature: %v", err)
-		} else {
-			temperatureShort = fmt.Sprintf("%.0f°C", degrees)
-			temperatureText = "CPU temperature: " + temperatureShort
+	var bar [len(m.config.topBar)]string
+	for _, metric := range m.metrics {
+		position := slices.Index(m.config.topBar[:], metric.id)
+		inMenu := slices.Contains(m.config.menu, metric.id)
+		if position >= 0 || inMenu {
+			r := metric.read()
+			if position >= 0 {
+				bar[position] = metric.icon + r.short
+			}
+			if inMenu {
+				m.setRow(metric.id, metric.name+": "+r.detail)
+			}
 		}
-		title += " 🌡️" + temperatureShort
-		setIfChanged(&m.temperatureText, temperatureText, m.view.SetTemperature)
+		if !inMenu {
+			m.hideRow(metric.id)
+		}
 	}
 
-	setIfChanged(&m.title, title, m.view.SetTitle)
-	setIfChanged(&m.cpuText, cpuText, m.view.SetCPU)
-	setIfChanged(&m.memoryText, memoryText, m.view.SetMemory)
+	title := strings.Join(slices.DeleteFunc(bar[:], func(s string) bool { return s == "" }), " ")
+	if title == "" {
+		title = emptyTitle
+	}
+	if title != m.title {
+		m.title = title
+		m.view.SetTitle(title)
+	}
 }
 
-// setIfChanged avoids redundant view calls: each one costs D-Bus traffic and a
-// redraw in the desktop shell.
-func setIfChanged(shown *string, text string, set func(string)) {
-	if *shown != text {
-		*shown = text
-		set(text)
+func (m metric) read() reading {
+	r, err := m.sample()
+	if errors.Is(err, errMeasuring) {
+		return reading{"--", "measuring…"}
+	}
+	if err != nil {
+		log.Printf("Error getting %s: %v", m.name, err)
+		return reading{"--", "unavailable"}
+	}
+	return r
+}
+
+// setRow avoids redundant view calls: each one costs D-Bus traffic and a redraw
+// in the desktop shell.
+func (m *monitor) setRow(id, text string) {
+	if m.rows[id] == text {
+		return
+	}
+	if m.rows == nil {
+		m.rows = make(map[string]string)
+	}
+	m.rows[id] = text
+	m.view.SetRow(id, text)
+}
+
+func (m *monitor) hideRow(id string) {
+	if _, shown := m.rows[id]; shown {
+		delete(m.rows, id)
+		m.view.HideRow(id)
 	}
 }
 

@@ -1,6 +1,6 @@
 # GNOME CPU & Memory Bar
 
-A minimal, ultra-lightweight system monitor for Linux desktops, designed for maximum battery efficiency. This project provides a GNOME-compatible system tray indicator that displays real-time CPU usage, memory usage and CPU temperature, along with scripts for optimized building and power consumption benchmarking.
+A minimal, ultra-lightweight system monitor for Linux desktops, designed for maximum battery efficiency. This project provides a GNOME-compatible system tray indicator that displays real-time CPU usage, memory usage, CPU temperature and other metrics you choose, along with scripts for optimized building and power consumption benchmarking.
 
 ---
 
@@ -8,6 +8,8 @@ A minimal, ultra-lightweight system monitor for Linux desktops, designed for max
 
 - **System Tray Monitor:**
   Displays CPU usage, memory usage and CPU temperature in the GNOME system tray with live updates.
+- **Selectable Metrics:**
+  Choose what the top bar and the menu show: CPU, memory, CPU temperature, battery, SSD temperature, fan speed, network, disk space or load average.
 - **Configurable Refresh Interval:**
   Easily change how often stats are updated (1s, 3s, 5s, 10s) from the tray menu.
 - **Ultra-Optimized Build:**
@@ -15,21 +17,26 @@ A minimal, ultra-lightweight system monitor for Linux desktops, designed for max
 - **Power Consumption Benchmarking:**
   Scripted power and CPU usage comparison using `powerstat`, `powerjoular`
 
+<img src="docs/settings-demo.gif" alt="Choosing metrics from the tray menu" width="400">
+
 ---
 
 ## Components
 
-### 1. `main.go`, `monitor.go`, `additional_metrics.go` — System Tray Monitor
+### 1. `main.go`, `monitor.go`, `metrics.go`, `additional_metrics.go`, `config.go` — System Tray Monitor
 
 - Written in Go, using [`systray`](https://github.com/getlantern/systray) and [`gopsutil`](https://github.com/shirou/gopsutil).
-- Shows CPU usage, memory usage and CPU temperature as tray icon text (e.g., `⚡23% 💾45% 🌡️45°C`).
-- The menu shows detailed stats: CPU %, core count, memory used/total, and CPU temperature.
-- The temperature is that of the CPU itself, not the laptop surface. It is hidden if no supported Intel, AMD or ARM sensor is found.
+- By default, shows CPU usage, memory usage and CPU temperature as tray icon text (e.g., `⚡23% 💾45% 🌡️45°C`).
+- The menu shows detailed stats, such as core count and memory used/total.
+- The temperature is that of the CPU itself, not the laptop surface. Metrics whose hardware or sensor is not found are not offered.
 - CPU usage is averaged over the time since the previous update.
 - Menu options:
   - **Refresh Now:** Manually update stats.
   - **Refresh Interval:** Choose update frequency.
+  - **Top Bar: Left / Middle / Right:** Choose the metric at each position, or none.
+  - **Menu Metrics:** Choose which metrics are listed in the menu.
   - **Quit:** Exit the monitor.
+- Choices are saved in `~/.config/system-monitor-tray/config.json`. Only selected metrics are read.
 - Designed for minimal CPU usage and battery impact.
 
 #### Run Locally

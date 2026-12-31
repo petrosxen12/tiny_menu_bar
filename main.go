@@ -5,7 +5,7 @@ import (
 	"log"
 	"os"
 	"os/signal"
-	"runtime"
+	"slices"
 	"syscall"
 	"time"
 
@@ -14,7 +14,7 @@ import (
 
 const (
 	warmup          = 500 * time.Millisecond
-	defaultInterval = 1 // index into refreshIntervals
+	defaultInterval = 3 * time.Second
 )
 
 var refreshIntervals = []time.Duration{
@@ -24,62 +24,131 @@ var refreshIntervals = []time.Duration{
 	10 * time.Second,
 }
 
+var topBarLabels = [3]string{"Top Bar: Left", "Top Bar: Middle", "Top Bar: Right"}
+
 // trayView shows readings in the system tray. Details are menu entries because
 // systray does not support tooltips on Linux.
 type trayView struct {
-	cpu, memory *systray.MenuItem
-	temperature *systray.MenuItem // nil without a CPU sensor
-	intervals   []*systray.MenuItem
+	rows      map[string]*systray.MenuItem // by metric ID
+	intervals map[time.Duration]*systray.MenuItem
+	topBar    [3]map[string]*systray.MenuItem // by metric ID, "" for none
+	menu      map[string]*systray.MenuItem    // by metric ID
 }
 
-func (v *trayView) SetTitle(s string)  { setTitle(s) }
-func (v *trayView) SetCPU(s string)    { v.cpu.SetTitle(s) }
-func (v *trayView) SetMemory(s string) { v.memory.SetTitle(s) }
+func (v *trayView) SetTitle(s string) { setTitle(s) }
 
-func (v *trayView) SetTemperature(s string) { v.temperature.SetTitle(s) }
+// SetRow relies on systray showing an item whenever its title is set.
+func (v *trayView) SetRow(id, text string) { v.rows[id].SetTitle(text) }
+func (v *trayView) HideRow(id string)      { v.rows[id].Hide() }
 
-func (v *trayView) SelectInterval(index int) {
-	for i, item := range v.intervals {
-		if i == index {
-			item.Check()
-		} else {
-			item.Uncheck()
+func (v *trayView) ShowChoices(c config) {
+	for d, item := range v.intervals {
+		setChecked(item, d == c.interval)
+	}
+	for position, items := range v.topBar {
+		selected := c.topBar[position]
+		if _, available := items[selected]; !available {
+			selected = ""
 		}
+		for id, item := range items {
+			setChecked(item, id == selected)
+		}
+	}
+	for id, item := range v.menu {
+		setChecked(item, slices.Contains(c.menu, id))
+	}
+}
+
+func setChecked(item *systray.MenuItem, checked bool) {
+	if checked {
+		item.Check()
+	} else {
+		item.Uncheck()
 	}
 }
 
 func onReady(stop <-chan struct{}) {
 	setTitle("Starting...")
 
-	// Not disabled, though clicking them does nothing: GNOME's keyboard navigation
-	// gets stuck on a menu that starts with disabled entries.
-	v := &trayView{
-		cpu:    systray.AddMenuItem("CPU: --", ""),
-		memory: systray.AddMenuItem("Memory: --", ""),
+	path, err := configPath()
+	if err != nil {
+		log.Printf("Settings will not be saved: %v", err)
+	}
+	c := defaultConfig()
+	if path != "" {
+		if c, err = loadConfig(path); err != nil {
+			log.Printf("Using default settings: %v", err)
+		}
 	}
 
-	var sampleTemperature func() (float64, error)
-	if t, err := newCPUTemperature(hwmonRoot); err != nil {
-		log.Printf("Not showing the CPU temperature: %v", err)
-	} else {
-		sampleTemperature = t.sample
-		v.temperature = systray.AddMenuItem("CPU temperature: --", "")
+	metrics := availableMetrics()
+	changes := make(chan func(*config))
+	v, refresh := buildMenu(metrics, changes)
+
+	m := &monitor{
+		metrics: metrics,
+		config:  c,
+		save: func(c config) error {
+			if path == "" {
+				return nil
+			}
+			return saveConfig(path, c)
+		},
+		view:   v,
+		warmup: warmup,
+	}
+	m.run(stop, refresh, changes)
+}
+
+// buildMenu creates the menu. Clicks on settings are sent to changes, and clicks
+// on "Refresh Now" to the returned channel.
+func buildMenu(metrics []metric, changes chan<- func(*config)) (*trayView, <-chan struct{}) {
+	v := &trayView{
+		rows:      make(map[string]*systray.MenuItem),
+		intervals: make(map[time.Duration]*systray.MenuItem),
+		menu:      make(map[string]*systray.MenuItem),
+	}
+
+	// Entries cannot be inserted later, so every metric gets a hidden row now.
+	// Rows are not disabled, though clicking them does nothing: GNOME's keyboard
+	// navigation gets stuck on a menu that starts with disabled entries.
+	for _, metric := range metrics {
+		row := systray.AddMenuItem(metric.name+": --", "")
+		row.Hide()
+		v.rows[metric.id] = row
 	}
 
 	systray.AddSeparator()
 	refresh := systray.AddMenuItem("Refresh Now", "")
 
-	selected := make(chan int)
-	intervalMenu := systray.AddMenuItem("Refresh Interval", "")
-	for i, d := range refreshIntervals {
-		// On Linux only items created as checkboxes can show a check mark.
-		item := intervalMenu.AddSubMenuItemCheckbox(intervalLabel(d), "", i == defaultInterval)
-		v.intervals = append(v.intervals, item)
-		go func(i int, clicked <-chan struct{}) {
-			for range clicked {
-				selected <- i
+	// On Linux only items created as checkboxes can show a check mark.
+	addChoice := func(parent *systray.MenuItem, label string, change func(*config)) *systray.MenuItem {
+		item := parent.AddSubMenuItemCheckbox(label, "", false)
+		go func() {
+			for range item.ClickedCh {
+				changes <- change
 			}
-		}(i, item.ClickedCh)
+		}()
+		return item
+	}
+
+	intervalMenu := systray.AddMenuItem("Refresh Interval", "")
+	for _, d := range refreshIntervals {
+		v.intervals[d] = addChoice(intervalMenu, intervalLabel(d), func(c *config) { c.interval = d })
+	}
+	for position, label := range topBarLabels {
+		positionMenu := systray.AddMenuItem(label, "")
+		items := make(map[string]*systray.MenuItem)
+		for _, metric := range metrics {
+			items[metric.id] = addChoice(positionMenu, metric.icon+" "+metric.name,
+				func(c *config) { c.setTopBar(position, metric.id) })
+		}
+		items[""] = addChoice(positionMenu, "None", func(c *config) { c.setTopBar(position, "") })
+		v.topBar[position] = items
+	}
+	metricsMenu := systray.AddMenuItem("Menu Metrics", "")
+	for _, metric := range metrics {
+		v.menu[metric.id] = addChoice(metricsMenu, metric.name, func(c *config) { c.toggleMenu(metric.id) })
 	}
 
 	systray.AddSeparator()
@@ -88,19 +157,7 @@ func onReady(stop <-chan struct{}) {
 		<-quit.ClickedCh
 		systray.Quit()
 	}()
-
-	m := &monitor{
-		sampleCPU:    newCPUSampler().sample,
-		sampleMemory: readMemory,
-		cores:        runtime.NumCPU(),
-		view:         v,
-		warmup:       warmup,
-		intervals:    refreshIntervals,
-		selected:     defaultInterval,
-
-		sampleTemperature: sampleTemperature,
-	}
-	m.run(stop, refresh.ClickedCh, selected)
+	return v, refresh.ClickedCh
 }
 
 func intervalLabel(d time.Duration) string {
