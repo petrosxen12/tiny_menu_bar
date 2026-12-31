@@ -1,6 +1,6 @@
 # Tiny Menu Bar
 
-A lightweight system monitor for the GNOME top bar, written in Go and designed to use as little battery as possible.
+A tiny system monitor for the GNOME top bar, in pure Go: one small static binary, with no GTK or C libraries. It is designed to use as little battery as possible.
 
 <img src="docs/settings-demo.gif" alt="Choosing metrics from the tray menu" width="400">
 
