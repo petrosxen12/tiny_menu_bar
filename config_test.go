@@ -76,6 +76,8 @@ func TestLoadConfigFallsBackToDefaults(t *testing.T) {
 			with(func(c *config) { c.menu = []string{metrics.Fan} }), true},
 		"unknown metrics": {`{"top_bar": ["cpu", "nope", ""], "menu": ["nope", "disk"]}`,
 			with(func(c *config) { c.menu = []string{metrics.Disk} }), true},
+		"duplicate menu metrics are kept once": {`{"menu": ["disk", "disk", "cpu", "disk"]}`,
+			with(func(c *config) { c.menu = []string{metrics.Disk, metrics.CPU} }), false},
 		"duplicate in the top bar": {`{"refresh_seconds": 5, "top_bar": ["cpu", "cpu", ""]}`,
 			with(func(c *config) { c.interval = 5 * time.Second }), true},
 		"wrong number of positions": {`{"top_bar": ["fan"]}`, defaultConfig(), true},

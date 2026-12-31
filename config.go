@@ -112,8 +112,15 @@ func loadConfig(path string) (config, error) {
 	}
 	if f.Menu != nil {
 		c.menu = nil
+		seen := make(map[string]struct{}, len(f.Menu))
 		for _, id := range f.Menu {
 			if slices.Contains(metrics.IDs, id) {
+				// A hand-edited config can contain the same metric more than once.
+				// Keep the first choice so the menu never renders duplicate rows.
+				if _, ok := seen[id]; ok {
+					continue
+				}
+				seen[id] = struct{}{}
 				c.menu = append(c.menu, id)
 			} else {
 				problems = append(problems, fmt.Errorf("menu has an unknown metric %q", id))
