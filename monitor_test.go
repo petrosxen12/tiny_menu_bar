@@ -175,7 +175,8 @@ func TestRunRefreshesOnDemandAndSwitchesInterval(t *testing.T) {
 	send(t, r.interval, 1) // accepted only once the first switch is fully applied
 	settled := count()
 	time.Sleep(30 * time.Millisecond)
-	if got := count(); got != settled {
+	// The second switch takes one reading of its own, which may land after settled.
+	if got := count(); got > settled+1 {
 		t.Errorf("still ticking after switching to the hourly interval: %d -> %d", settled, got)
 	}
 	v.mu.Lock()
