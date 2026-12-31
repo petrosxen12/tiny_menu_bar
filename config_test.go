@@ -36,7 +36,7 @@ func TestToggleMenuLeavesCopiesAlone(t *testing.T) {
 	before := c
 	c.toggleMenu(metrics.CPU)
 	c.toggleMenu(metrics.Fan)
-	if want := (config{c.interval, c.topBar, []string{metrics.Memory, metrics.CPUTemperature, metrics.Fan}}); !c.equal(want) {
+	if want := (config{c.interval, c.topBar, []string{metrics.Memory, metrics.CPUTemperature, metrics.Fan}, true, false}); !c.equal(want) {
 		t.Errorf("menu = %q, want %q", c.menu, want.menu)
 	}
 	if !before.equal(defaultConfig()) {
@@ -47,8 +47,8 @@ func TestToggleMenuLeavesCopiesAlone(t *testing.T) {
 func TestConfigSurvivesARestart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "new", "config.json")
 	for _, want := range []config{
-		{10 * time.Second, [3]string{metrics.Fan, "", metrics.Network}, []string{metrics.Load, metrics.Disk}},
-		{time.Second, [3]string{}, nil}, // everything deselected is not the default
+		{10 * time.Second, [3]string{metrics.Fan, "", metrics.Network}, []string{metrics.Load, metrics.Disk}, false, true},
+		{time.Second, [3]string{}, nil, true, false}, // everything deselected is not the default
 	} {
 		if err := saveConfig(path, want); err != nil {
 			t.Fatal(err)
@@ -72,13 +72,13 @@ func TestLoadConfigFallsBackToDefaults(t *testing.T) {
 	}{
 		"empty object": {"{}", defaultConfig(), false},
 		"broken file":  {`{"menu": [`, defaultConfig(), true},
-		"unsupported interval": {`{"refresh_seconds": 0, "menu": ["fan"]}`,
-			with(func(c *config) { c.menu = []string{metrics.Fan} }), false},
+		"unsupported interval": {`{"refresh_seconds": 7, "menu": ["fan"]}`,
+			with(func(c *config) { c.menu = []string{metrics.Fan} }), true},
 		"unknown metrics": {`{"top_bar": ["cpu", "nope", ""], "menu": ["nope", "disk"]}`,
-			with(func(c *config) { c.menu = []string{metrics.Disk} }), false},
+			with(func(c *config) { c.menu = []string{metrics.Disk} }), true},
 		"duplicate in the top bar": {`{"refresh_seconds": 5, "top_bar": ["cpu", "cpu", ""]}`,
-			with(func(c *config) { c.interval = 5 * time.Second }), false},
-		"wrong number of positions": {`{"top_bar": ["fan"]}`, defaultConfig(), false},
+			with(func(c *config) { c.interval = 5 * time.Second }), true},
+		"wrong number of positions": {`{"top_bar": ["fan"]}`, defaultConfig(), true},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {

@@ -7,7 +7,9 @@ import (
 )
 
 func newLoad() (Metric, error) {
-	return Metric{Load, "Load average", "📈", func() (Reading, error) { return readLoad("/proc/loadavg") }}, nil
+	return Metric{ID: Load, Name: "Load average", Icon: "📈", Sample: func() (Reading, error) {
+		return readLoad("/proc/loadavg")
+	}}, nil
 }
 
 func readLoad(path string) (Reading, error) {
@@ -19,5 +21,5 @@ func readLoad(path string) (Reading, error) {
 	if len(fields) < 3 {
 		return Reading{}, fmt.Errorf("unexpected content in %s: %q", path, b)
 	}
-	return Reading{fields[0], strings.Join(fields[:3], " ")}, nil
+	return Reading{Short: fields[0], Detail: strings.Join(fields[:3], " ")}, nil
 }

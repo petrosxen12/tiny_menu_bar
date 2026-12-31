@@ -28,6 +28,9 @@ type monitor struct {
 	view    view
 	warmup  time.Duration // delay before the first reading
 
+	onBattery func() bool   // nil without a battery
+	interval  time.Duration // currently used by the ticker
+
 	title string            // currently displayed
 	rows  map[string]string // currently displayed, by metric ID
 }
@@ -36,20 +39,23 @@ type monitor struct {
 // Functions received from changes edit the user's choices.
 func (m *monitor) run(stop, refresh <-chan struct{}, changes <-chan func(*config)) {
 	m.view.ShowChoices(m.config)
-	ticker := time.NewTicker(m.warmup)
+	m.interval = m.warmup
+	ticker := time.NewTicker(m.interval)
 	defer ticker.Stop()
-	warmingUp := true
+	adjustTicker := func() {
+		if interval := m.wantedInterval(); interval != m.interval {
+			m.interval = interval
+			ticker.Reset(interval)
+		}
+	}
 
 	for {
 		select {
 		case <-stop:
 			return
 		case <-ticker.C:
-			if warmingUp {
-				warmingUp = false
-				ticker.Reset(m.config.interval)
-			}
 			m.update()
+			adjustTicker()
 		case <-refresh:
 			m.update()
 		case change := <-changes:
@@ -59,11 +65,8 @@ func (m *monitor) run(stop, refresh <-chan struct{}, changes <-chan func(*config
 				continue
 			}
 			m.view.ShowChoices(m.config)
-			if m.config.interval != previous.interval {
-				warmingUp = false
-				ticker.Reset(m.config.interval)
-			}
 			m.update()
+			adjustTicker()
 			if err := m.save(m.config); err != nil {
 				log.Printf("Error saving settings: %v", err)
 			}
@@ -71,19 +74,41 @@ func (m *monitor) run(stop, refresh <-chan struct{}, changes <-chan func(*config
 	}
 }
 
-// update samples only the selected metrics, to save power.
+// slowInterval is how often to refresh on battery, if the user wants that.
+const slowInterval = 10 * time.Second
+
+func (m *monitor) wantedInterval() time.Duration {
+	if m.config.slowOnBattery && m.onBattery != nil && m.onBattery() {
+		return max(m.config.interval, slowInterval)
+	}
+	return m.config.interval
+}
+
+const alertIcon = "⚠️"
+
+// update samples only the selected metrics, to save power, and those that can
+// warn the user. Warnings appear in the top bar even for unselected metrics.
 func (m *monitor) update() {
 	var bar [len(m.config.topBar)]string
-	for _, metric := range m.metrics {
+	var alerts []string
+	for i := range m.metrics {
+		metric := &m.metrics[i]
 		position := slices.Index(m.config.topBar[:], metric.ID)
 		inMenu := slices.Contains(m.config.menu, metric.ID)
-		if position >= 0 || inMenu {
+		if position >= 0 || inMenu || m.config.warnings && metric.Alerts {
 			r := metric.Read()
+			short, detail := metric.Icon+r.Short, metric.Name+": "+r.Detail
+			if r.Alert && m.config.warnings {
+				short, detail = alertIcon+short, alertIcon+" "+detail
+				if position < 0 {
+					alerts = append(alerts, short)
+				}
+			}
 			if position >= 0 {
-				bar[position] = metric.Icon + r.Short
+				bar[position] = short
 			}
 			if inMenu {
-				m.setRow(metric.ID, metric.Name+": "+r.Detail)
+				m.setRow(metric.ID, detail)
 			}
 		}
 		if !inMenu {
@@ -91,7 +116,8 @@ func (m *monitor) update() {
 		}
 	}
 
-	title := strings.Join(slices.DeleteFunc(bar[:], func(s string) bool { return s == "" }), " ")
+	shown := slices.DeleteFunc(append(bar[:], alerts...), func(s string) bool { return s == "" })
+	title := strings.Join(shown, " ")
 	if title == "" {
 		title = emptyTitle
 	}

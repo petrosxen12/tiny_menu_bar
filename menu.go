@@ -22,9 +22,11 @@ type appMenu struct {
 	intervals map[time.Duration]*tray.Item
 	topBar    [3]map[string]*tray.Item // by metric ID, "" for none
 	inMenu    map[string]*tray.Item    // by metric ID
+
+	warnings, slowOnBattery *tray.Item
 }
 
-func newAppMenu(available []metrics.Metric, quit func()) *appMenu {
+func newAppMenu(available []metrics.Metric, hasBattery bool, quit func()) *appMenu {
 	m := &appMenu{
 		refresh:   make(chan struct{}),
 		changes:   make(chan func(*config)),
@@ -52,6 +54,10 @@ func newAppMenu(available []metrics.Metric, quit func()) *appMenu {
 		m.intervals[d] = choice(tray.Radio, intervalLabel(d), func(c *config) { c.interval = d })
 		intervals.Children = append(intervals.Children, m.intervals[d])
 	}
+	m.slowOnBattery = choice(tray.Check, "10 seconds on battery", func(c *config) { c.slowOnBattery = !c.slowOnBattery })
+	if hasBattery {
+		intervals.Children = append(intervals.Children, &tray.Item{Kind: tray.Separator}, m.slowOnBattery)
+	}
 	m.items = append(m.items, intervals)
 
 	for position, label := range topBarLabels {
@@ -69,16 +75,24 @@ func newAppMenu(available []metrics.Metric, quit func()) *appMenu {
 		m.items = append(m.items, submenu)
 	}
 
-	inMenu := &tray.Item{Label: "Menu Metrics"}
+	inMenu := &tray.Item{Label: "Show in Menu"}
 	for _, metric := range available {
 		m.inMenu[metric.ID] = choice(tray.Check, metric.Name, func(c *config) { c.toggleMenu(metric.ID) })
 		inMenu.Children = append(inMenu.Children, m.inMenu[metric.ID])
 	}
-	m.items = append(m.items, inMenu,
+	m.warnings = choice(tray.Check, "Warnings", func(c *config) { c.warnings = !c.warnings })
+	m.items = append(m.items, inMenu, m.warnings,
 		&tray.Item{Kind: tray.Separator},
 		&tray.Item{Label: "Quit", OnClick: quit},
 	)
 	return m
+}
+
+// addSystemMonitor adds an entry for opening a more detailed program. It goes
+// first, right below the metrics that may have raised a question.
+func (m *appMenu) addSystemMonitor(open func()) {
+	item := &tray.Item{Label: "Open System Monitor", OnClick: open}
+	m.items = slices.Insert(m.items, len(m.rows)+1, item)
 }
 
 // showChoices marks the user's current choices.
@@ -98,6 +112,8 @@ func (m *appMenu) showChoices(c config) {
 	for id, item := range m.inMenu {
 		item.SetChecked(slices.Contains(c.menu, id))
 	}
+	m.warnings.SetChecked(c.warnings)
+	m.slowOnBattery.SetChecked(c.slowOnBattery)
 }
 
 func intervalLabel(d time.Duration) string {

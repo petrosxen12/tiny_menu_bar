@@ -135,6 +135,59 @@ func TestUpdateSkipsUnchangedText(t *testing.T) {
 	}
 }
 
+func TestWarnings(t *testing.T) {
+	alert := true
+	alerting := func(id string) metrics.Metric {
+		return metrics.Metric{ID: id, Name: id, Icon: id + "=", Alerts: true, Sample: func() (metrics.Reading, error) {
+			return metrics.Reading{Short: "1", Detail: "detailed 1", Alert: alert}, nil
+		}}
+	}
+	v := &recordingView{}
+	m := &monitor{
+		metrics: []metrics.Metric{alerting("bar"), alerting("menu"), alerting("neither")},
+		config:  config{topBar: [3]string{"bar", "", ""}, menu: []string{"menu"}, warnings: true},
+		view:    v,
+	}
+	check := func(title, row string) {
+		t.Helper()
+		m.update()
+		if got := last(v.titles); got != title {
+			t.Errorf("title = %q, want %q", got, title)
+		}
+		if got := last(v.rows["menu"]); got != row {
+			t.Errorf("row = %q, want %q", got, row)
+		}
+	}
+	check("⚠️bar=1 ⚠️menu=1 ⚠️neither=1", "⚠️ menu: detailed 1")
+	alert = false
+	check("bar=1", "menu: detailed 1")
+	alert = true
+	m.config.warnings = false
+	check("bar=1", "menu: detailed 1")
+}
+
+func TestSlowsDownOnBattery(t *testing.T) {
+	var onBattery bool
+	for _, tt := range []struct {
+		interval, want time.Duration
+		option, on     bool
+	}{
+		{time.Second, 10 * time.Second, true, true},
+		{time.Second, time.Second, true, false},
+		{time.Second, time.Second, false, true},
+		{time.Hour, time.Hour, true, true}, // never faster
+	} {
+		onBattery = tt.on
+		m := &monitor{
+			config:    config{interval: tt.interval, slowOnBattery: tt.option},
+			onBattery: func() bool { return onBattery },
+		}
+		if got := m.wantedInterval(); got != tt.want {
+			t.Errorf("%+v: interval = %v", tt, got)
+		}
+	}
+}
+
 type running struct {
 	refresh chan struct{}
 	changes chan func(*config)

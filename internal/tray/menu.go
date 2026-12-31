@@ -55,6 +55,10 @@ func (i *Item) SetHidden(hidden bool) {
 
 // change applies a change and tells the desktop, unless nothing changed.
 func (i *Item) change(apply func() bool) {
+	if i.menu == nil { // not part of a tray
+		apply()
+		return
+	}
 	i.menu.mu.Lock()
 	defer i.menu.mu.Unlock()
 	if !apply() {

@@ -7,8 +7,9 @@ A lightweight system monitor for the GNOME top bar, written in Go and designed t
 ## Features
 
 - **Three metrics at a glance**, such as `⚡23% 💾45% 🌡️45°C`, with more detail in the menu.
-- **Your choice of metrics:** CPU, memory, CPU temperature, battery, SSD temperature, fan speed, network, disk space and load average. Only the ones you select are read, and those your hardware does not support are not offered.
-- **Adjustable refresh interval:** 1, 3, 5 or 10 seconds.
+- **Your choice of metrics:** CPU, memory, CPU temperature, battery, battery power, SSD temperature, fan speed, network, disk space and load average. Those your hardware does not support are not offered.
+- **Warnings** (⚠️) when the battery is at 15% or less, the CPU stays at 95°C or more for 10 seconds, or the disk is 95% full.
+- **Light on the battery:** it reads only what it shows or can warn about, and can slow down when unplugged.
 
 ## Install
 
@@ -19,7 +20,8 @@ git clone https://github.com/petrosxen12/tiny_menu_bar.git
 cd tiny_menu_bar
 ./build.sh
 systemctl --user daemon-reload
-systemctl --user enable --now tiny-menu-bar.service
+systemctl --user reenable tiny-menu-bar.service
+systemctl --user restart tiny-menu-bar.service
 ```
 
 This starts the monitor now and at every login. The service runs the binary from this folder, so keep it. If [`upx`](https://upx.github.io) is installed, `build.sh` also compresses the binary.
@@ -29,8 +31,10 @@ This starts the monitor now and at every login. The service runs the binary from
 Click the metrics in the top bar to open the menu:
 
 - **Top Bar: Left / Middle / Right:** the metric at each position, or none.
-- **Menu Metrics:** the metrics listed in the menu.
-- **Refresh Interval** and **Refresh Now**.
+- **Show in Menu:** the metrics listed in the menu.
+- **Refresh Interval:** 1, 3, 5 or 10 seconds, and optionally 10 seconds on battery.
+- **Warnings:** on or off.
+- **Open System Monitor:** the installed one, such as Resources, to see what is keeping the computer busy.
 
 Your choices are saved in `~/.config/tiny-menu-bar/config.json`.
 
@@ -38,8 +42,11 @@ Your choices are saved in `~/.config/tiny-menu-bar/config.json`.
 
 ```sh
 go run .
-go test ./...
+go test ./...                   # needs dbus-daemon
+test/gnome/run.sh /tmp/result   # clicks through the menu in a real GNOME Shell, in Docker
 ```
+
+Pushing a tag such as `v1.0.0` publishes a release with `.deb` packages, built by `packaging/build-deb.sh`.
 
 To add a metric, write a constructor in `internal/metrics` and add its ID and constructor to the lists in `metrics.go`.
 

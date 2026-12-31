@@ -4,10 +4,14 @@ import (
 	"syscall"
 )
 
+const fullDisk = 95 // percent
+
 func newDisk() (Metric, error) {
-	return Metric{Disk, "Disk", "📁", func() (Reading, error) {
+	return Metric{ID: Disk, Name: "Disk", Icon: "📁", Alerts: true, Sample: func() (Reading, error) {
 		stats, err := readDisk("/")
-		return stats.reading(), err
+		r := stats.reading()
+		r.Alert = stats.percent >= fullDisk
+		return r, err
 	}}, nil
 }
 

@@ -32,15 +32,15 @@ func main() {
 	}
 
 	log.Println("Starting Tiny Menu Bar...")
-	if err := run(ctx, conn, path, metrics.Available()); err != nil {
+	if err := run(ctx, conn, path, metrics.Available(), metrics.OnBattery()); err != nil {
 		log.Fatal(err)
 	}
 	log.Println("Tiny Menu Bar exiting...")
 }
 
 // run shows the metrics until ctx is done or the user quits. Without a path,
-// settings are not saved.
-func run(ctx context.Context, conn *dbus.Conn, path string, available []metrics.Metric) error {
+// settings are not saved. Without a battery, onBattery is nil.
+func run(ctx context.Context, conn *dbus.Conn, path string, available []metrics.Metric, onBattery func() bool) error {
 	ctx, quit := context.WithCancel(ctx)
 	defer quit()
 
@@ -48,11 +48,20 @@ func run(ctx context.Context, conn *dbus.Conn, path string, available []metrics.
 	if path != "" {
 		var err error
 		if c, err = loadConfig(path); err != nil {
-			log.Printf("Using default settings: %v", err)
+			log.Printf("Using defaults for invalid settings: %v", err)
+			if backup, err := backUpConfig(path); err != nil {
+				log.Printf("Error backing up the settings: %v", err)
+			} else {
+				log.Printf("The settings are backed up in %s", backup)
+			}
 		}
 	}
 
-	menu := newAppMenu(available, quit)
+	var t *tray.Tray
+	menu := newAppMenu(available, onBattery != nil, quit)
+	if program := findSystemMonitor(); program != "" {
+		menu.addSystemMonitor(func() { openProgram(program, t.ActivationToken()) })
+	}
 	t, err := tray.New(conn, "tiny-menu-bar", "Tiny Menu Bar", menu.items)
 	if err != nil {
 		return err
@@ -68,6 +77,8 @@ func run(ctx context.Context, conn *dbus.Conn, path string, available []metrics.
 		},
 		view:   trayView{t, menu},
 		warmup: warmup,
+
+		onBattery: onBattery,
 	}
 	m.view.SetTitle("Starting...")
 	go m.run(ctx.Done(), menu.refresh, menu.changes)

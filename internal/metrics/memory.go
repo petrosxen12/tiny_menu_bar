@@ -5,7 +5,7 @@ import (
 )
 
 func newMemory() (Metric, error) {
-	return Metric{Memory, "Memory", "💾", func() (Reading, error) {
+	return Metric{ID: Memory, Name: "Memory", Icon: "💾", Sample: func() (Reading, error) {
 		stats, err := readMemory()
 		return stats.reading(), err
 	}}, nil

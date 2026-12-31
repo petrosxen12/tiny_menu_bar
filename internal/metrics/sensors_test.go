@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestCPUTemperatureFindsTheCPUSensor(t *testing.T) {
@@ -97,5 +98,21 @@ func TestSSDAndFanSensors(t *testing.T) {
 	}
 	if _, err := newFanSpeed(t.TempDir()); err == nil {
 		t.Error("want an error without a fan")
+	}
+}
+
+func TestLastingIgnoresShortPeaks(t *testing.T) {
+	now := time.Unix(1000, 0)
+	l := lasting{now: func() time.Time { return now }, atLeast: 10 * time.Second}
+	for i, step := range []struct {
+		holds, want bool
+	}{
+		{true, false}, {true, false}, {false, false}, // a 5 second peak
+		{true, false}, {true, false}, {true, true}, {true, true}, {false, false}, {true, false},
+	} {
+		if got := l.sample(step.holds); got != step.want {
+			t.Errorf("step %d: sample(%v) = %v", i, step.holds, got)
+		}
+		now = now.Add(5 * time.Second)
 	}
 }
