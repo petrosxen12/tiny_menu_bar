@@ -1,19 +1,43 @@
 name: Release
 
-# To release, push a tag such as v1.0.0.
+# Keeps a pull request open with the next version and its changelog. Merging it
+# publishes the release.
 on:
   push:
-    tags: ["v[0-9]*"]
+    branches: [master]
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
-  release:
+  release-please:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      issues: write # for the labels it uses to track its pull requests
+      pull-requests: write
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+      tag: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - uses: googleapis/release-please-action@v5
+        id: release
+        with:
+          release-type: go
+
+  packages:
+    needs: release-please
+    if: needs.release-please.outputs.created == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.release-please.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release-please.outputs.tag }}
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
@@ -21,9 +45,9 @@ jobs:
         run: go test -race -count=1 ./...
       - name: Build packages
         run: |
-          packaging/build-deb.sh "${GITHUB_REF_NAME#v}" amd64
-          packaging/build-deb.sh "${GITHUB_REF_NAME#v}" arm64
-      - name: Publish
+          packaging/build-deb.sh "${TAG#v}" amd64
+          packaging/build-deb.sh "${TAG#v}" arm64
+      - name: Add packages to the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes dist/*.deb
+        run: gh release upload "$TAG" dist/*.deb

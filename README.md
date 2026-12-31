@@ -46,7 +46,7 @@ go test ./...                   # needs dbus-daemon
 test/gnome/run.sh /tmp/result   # clicks through the menu in a real GNOME Shell, in Docker
 ```
 
-Pushing a tag such as `v1.0.0` publishes a release with `.deb` packages, built by `packaging/build-deb.sh`.
+Start commit messages with `feat:`, `fix:` or another [Conventional Commits](https://www.conventionalcommits.org) type. From these, [release-please](https://github.com/googleapis/release-please) keeps a pull request open with the next version and changelog. Merging it publishes a release with `.deb` packages.
 
 To add a metric, write a constructor in `internal/metrics` and add its ID and constructor to the lists in `metrics.go`.
 
