@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.1](https://github.com/petrosxen12/tiny_menu_bar/compare/v1.0.0...v1.0.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* count shared memory as used and label sizes as KiB, MiB and GiB ([8557baa](https://github.com/petrosxen12/tiny_menu_bar/commit/8557baa7f9bab9f701f879e8f834651713f6d14b))
+
 ## 1.0.0 (2026-12-31)
 
 
