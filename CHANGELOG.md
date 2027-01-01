@@ -5,7 +5,6 @@
 
 ### Bug Fixes
 
-* count shared memory as used and label sizes as GiB ([c730bfb](https://github.com/petrosxen12/tiny_menu_bar/commit/c730bfb26e577048c6bee55d51c3dabccbe49f65))
 * count shared memory as used and label sizes as KiB, MiB and GiB ([8557baa](https://github.com/petrosxen12/tiny_menu_bar/commit/8557baa7f9bab9f701f879e8f834651713f6d14b))
 
 ## 1.0.0 (2026-12-31)
