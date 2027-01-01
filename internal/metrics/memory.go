@@ -16,5 +16,17 @@ func readMemory() (usageStats, error) {
 	if err != nil {
 		return usageStats{}, err
 	}
-	return usageStats{used: v.Used, total: v.Total, percent: v.UsedPercent}, nil
+	return memoryUsage(v), nil
+}
+
+// memoryUsage counts everything applications could not claim as used. The
+// library's own Used treats all of the page cache as free, including shared
+// memory, which cannot simply be dropped.
+func memoryUsage(v *mem.VirtualMemoryStat) usageStats {
+	stats := usageStats{total: v.Total}
+	if v.Available < v.Total {
+		stats.used = v.Total - v.Available
+		stats.percent = 100 * float64(stats.used) / float64(v.Total)
+	}
+	return stats
 }
