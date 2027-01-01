@@ -26,10 +26,10 @@ func formatBytes(bytes uint64) string {
 		div *= unit
 		exp++
 	}
-	return fmt.Sprintf("%.1f %cB", float64(bytes)/float64(div), "KMGTPE"[exp])
+	return fmt.Sprintf("%.1f %ciB", float64(bytes)/float64(div), "KMGTPE"[exp])
 }
 
-// shortenBytes turns "1.2 MB" into "1.2M".
+// shortenBytes turns "1.2 MiB" into "1.2M".
 func shortenBytes(s string) string {
-	return strings.TrimSuffix(strings.ReplaceAll(s, " ", ""), "B")
+	return strings.TrimRight(strings.ReplaceAll(s, " ", ""), "iB")
 }
